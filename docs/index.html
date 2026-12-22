@@ -44,7 +44,7 @@
   main { overflow-x: hidden; overflow-x: clip; }
   :root { --edge: max(var(--gutter), calc((100vw - var(--page)) / 2)); --gap: clamp(72px, 7.8vw, 112px); }
 
-  h2 { font: 600 var(--h2-size)/var(--h2-line) var(--font); letter-spacing: var(--h2-track); font-stretch: var(--display-stretch); text-wrap: balance; }
+  h2 { font: 600 var(--h2-size)/var(--h2-line) var(--font); letter-spacing: var(--h2-track); word-spacing: 0.06em; font-stretch: var(--display-stretch); text-wrap: balance; }
   h3 { font: 600 var(--h3-size)/var(--h3-line) var(--font); letter-spacing: var(--h3-track); }
   .lead { font: 400 var(--lead-size)/var(--lead-line) var(--font); color: var(--text-2); max-width: var(--measure); text-wrap: pretty; letter-spacing: -0.005em; }
   h2 + .lead { margin-top: 18px; }
@@ -70,7 +70,7 @@
 
   /* ---------- hero ---------- */
   .hero { padding-top: 20px; }
-  .hero h1 { font: 600 clamp(3.5rem, 9.72vw, 9.25rem)/0.88 var(--font); letter-spacing: -0.055em; font-stretch: 90%; margin-left: -0.04em; white-space: nowrap; }
+  .hero h1 { font: 600 clamp(3.5rem, 9.72vw, 9.25rem)/0.88 var(--font); letter-spacing: -0.055em; word-spacing: 0.07em; font-stretch: 90%; margin-left: -0.04em; white-space: nowrap; }
   .hero .br { display: none; }
   .hero .line { font: 400 var(--lead-size)/1.36 var(--font); color: var(--text-2); letter-spacing: -0.01em; max-width: 47.5rem; margin-top: 26px; text-wrap: pretty; }
   .hero .line b { color: var(--text); font-weight: 500; }
@@ -100,7 +100,7 @@
   .poster .key { --k: 6.6cqw; position: absolute; left: 50%; top: 37cqw; translate: -50% 0; z-index: 1; }
 
   /* a key, as in the brand book: dark in both themes */
-  .key { --k: 72px; --key-up: 0 0 0 1px rgba(255, 255, 255, 0.13) inset, 0 1px 0 0 rgba(255, 255, 255, 0.22) inset, 0 calc(var(--k) * 0.085) 0 0 #050506, 0 calc(var(--k) * 0.2) calc(var(--k) * 0.36) -6px rgba(0, 0, 0, 0.55); --key-kept: 0 0 0 1px rgba(95, 208, 138, 0.75) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.7) 0 rgba(95, 208, 138, 0.42); --key-none: 0 0 0 1px rgba(255, 255, 255, 0.6) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.6) 0 rgba(255, 255, 255, 0.2); --key-push: translateY(calc(var(--k) * 0.06));
+  .key { --k: 72px; --key-up: 0 0 0 1px rgba(255, 255, 255, 0.13) inset, 0 1px 0 0 rgba(255, 255, 255, 0.22) inset, 0 calc(var(--k) * 0.085) 0 0 #050506, 0 calc(var(--k) * 0.2) calc(var(--k) * 0.36) -6px rgba(0, 0, 0, 0.55); --key-kept: 0 0 0 1px rgba(95, 208, 138, 0.75) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.7) 0 rgba(95, 208, 138, 0.42); --key-none: 0 0 0 1px rgba(255, 255, 255, 0.6) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.6) 0 rgba(255, 255, 255, 0.2); --key-lit-kept: 0 0 0 2px rgba(95, 208, 138, 0.95) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.7) 0 rgba(95, 208, 138, 0.42); --key-lit-none: 0 0 0 2px rgba(255, 255, 255, 0.92) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.6) 0 rgba(255, 255, 255, 0.22); --key-push: translateY(calc(var(--k) * 0.06));
     position: relative; display: inline-flex; flex: none; width: var(--kw, var(--k)); height: var(--k); border-radius: calc(var(--k) * 0.17); background: linear-gradient(180deg, #303036 0%, #1E1E22 100%); color: #EDEDEF; box-shadow: var(--key-up); transition: transform var(--t-press) var(--ease-in), box-shadow var(--t-press) var(--ease-in), color var(--t-press) linear; }
   .key svg { margin: auto; width: calc(var(--k) * 0.36); height: calc(var(--k) * 0.36); stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .key--return { --kw: calc(var(--k) * 1.74); }
@@ -138,16 +138,27 @@
   .feature { margin-top: var(--gap); }
   .hero + .feature { margin-top: clamp(88px, 10vw, 144px); }
   .feature-a .screen { margin-top: 40px; }
+  .spec { margin-top: 18px; color: var(--text-2); }
 
-  .feature-b .wrap { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: center; }
-  .feature-b .words { grid-column: 1 / span 5; }
-  .feature-b .shots { grid-column: 6 / -1; position: relative; height: clamp(360px, 42vw, 620px); max-width: calc(620px * 16 / 9); margin-right: calc(-1 * var(--edge) - 40px); }
-  .shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 100%; opacity: 0; transition: opacity var(--t-fast) linear, transform var(--t-drop) var(--ease-out); transform: translateY(10px); }
-  [data-shows="dropped"] .shot-dropped, [data-shows="kept"] .shot-kept { opacity: 1; transform: none; }
-  .keys { display: flex; flex-wrap: wrap; gap: 20px 30px; margin-top: 36px; }
+  /* the two keys: one burst, three real stills of it laid over each other. The picture is whole at every width. */
+  .feature-b .head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 48px; align-items: end; }
+  .feature-b .head .lead { margin-top: 0; padding-bottom: 0.2em; text-wrap: balance; }
+  .shots { display: grid; margin-top: 40px; padding: clamp(8px, 1.25vw, 18px); }
+  .shots img { grid-area: 1 / 1; opacity: 0; transition: opacity var(--t-fast) linear; }
+  .shots .shot-before { opacity: 1; }
+  [data-shows="dropped"] .shot-dropped, [data-shows="kept"] .shot-kept { opacity: 1; }
+  .demo { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 20px 40px; margin-top: 30px; }
+  .result { font-size: 1.125rem; color: var(--text-3); transition: color var(--t-fast) linear; }
+  [data-shows="dropped"] .result { color: var(--text); }
+  [data-shows="kept"] .result { color: var(--pick); }
+  .keys { display: flex; flex-wrap: wrap; gap: 20px 36px; }
   .keybtn { display: inline-flex; align-items: center; gap: 15px; padding: 0 4px 8px 0; border: 0; background: none; cursor: pointer; color: var(--text-2); text-align: left; -webkit-tap-highlight-color: transparent; transition: color var(--t-fast) linear; }
   .keybtn[aria-pressed="true"], .keybtn:hover { color: var(--text); }
   .keybtn:focus-visible { outline-offset: 6px; border-radius: var(--r-control); }
+  /* the key that was pressed stays down and lit until the other one is pressed (or it is pressed again) */
+  .keybtn[aria-pressed="true"] .key { transform: var(--key-push); }
+  .keybtn[aria-pressed="true"] .key--return { color: var(--pick-mark); box-shadow: var(--key-lit-kept); }
+  .keybtn[aria-pressed="true"] .key--down { color: #fff; box-shadow: var(--key-lit-none); }
 
   .feature-c { text-align: center; }
   .feature-c .screen { width: min(100%, 760px); margin: 0 auto; }
@@ -158,17 +169,21 @@
   .open { margin-top: var(--gap); scroll-margin-top: 24px; }
   .open-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; }
   .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 48px; padding: 0; list-style: none; }
-  .diagram { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-panel); background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; padding: 14% 9% 9%; container-type: inline-size; }
-  .diagram .n { position: absolute; left: 6.5cqw; top: 5.5cqw; color: var(--text-3); }
-  .dlg { display: grid; gap: 4.4cqw; width: 70cqw; padding: 6.4cqw 5.4cqw 5.4cqw; border-radius: var(--r-control); background: var(--raised); box-shadow: 0 0 0 1px var(--line-strong), 0 6cqw 12cqw -7cqw rgba(0, 0, 0, 0.55); text-align: center; }
-  .dlg--row { width: 78cqw; text-align: left; }
-  .dlg--row .press { justify-self: end; }
-  .dlg .says { font: 500 min(5.2cqw, 1.3125rem)/1.22 var(--font); letter-spacing: -0.015em; text-wrap: balance; }
-  .dlg .field { display: flex; align-items: center; gap: 1.9cqw; height: 11cqw; padding: 0 4cqw; border-radius: var(--r-control); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong) inset; }
-  .dlg .field i { width: 2cqw; height: 2cqw; border-radius: 50%; background: var(--text-2); }
-  .dlg .press { display: grid; place-items: center; height: 11cqw; padding: 0 4.8cqw; border-radius: var(--r-control); background: var(--pick); color: var(--on-pick); font: 600 min(4.6cqw, 1.125rem)/1 var(--font); letter-spacing: -0.01em; white-space: nowrap; }
-  .cap { margin-top: 10px; color: var(--text-3); }
-  .step p { margin-top: 12px; color: var(--text-2); max-width: 26rem; text-wrap: pretty; }
+  .diagram { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-panel); background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; container-type: inline-size; }
+  .dlg { display: grid; gap: 5.2cqw; width: 74cqw; padding: 7.4cqw 6cqw 6cqw; border-radius: 4.4cqw; background: var(--raised); box-shadow: 0 0 0 1px var(--line-strong), 0 9cqw 15cqw -9cqw rgba(0, 0, 0, 0.6); text-align: center; }
+  .dlg .says { font: 600 min(5.4cqw, 1.375rem)/1.22 var(--font); letter-spacing: -0.015em; text-wrap: balance; }
+  .dlg .btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2.6cqw; }
+  .dlg .btn { position: relative; display: grid; place-items: center; height: 10.6cqw; padding: 0 3cqw; border-radius: 2.8cqw; box-shadow: 0 0 0 1px var(--line-strong) inset; color: var(--text-2); font: 500 min(4.1cqw, 1.0625rem)/1 var(--font); letter-spacing: -0.005em; white-space: nowrap; }
+  /* the one to press: the accent, a soft ring, and a pointer on it */
+  .dlg .press { background: var(--pick); color: var(--on-pick); font-weight: 600; box-shadow: 0 0 0 1.1cqw color-mix(in srgb, var(--pick) 26%, transparent); }
+  .dlg .press::after { content: ""; position: absolute; right: -2.6cqw; top: 54%; width: 7.4cqw; height: 7.4cqw; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 2.8v16l4.2-3.7 2.8 6.2 2.7-1.2-2.8-6.1h5.4z' fill='%23fff' stroke='%230E0E0F' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 0.6cqw 1cqw rgba(0, 0, 0, 0.45)); }
+  .dlg--row { text-align: left; gap: 3.4cqw; padding-top: 6cqw; }
+  .dlg--row .where { font: 600 min(3.7cqw, 0.9375rem)/1 var(--font); color: var(--text-2); }
+  .dlg--row .says { font-weight: 500; }
+  .dlg--row .btns { grid-auto-columns: max-content; justify-content: end; margin-top: 1.4cqw; }
+  .dlg--row .btn { padding: 0 5cqw; }
+  .step .n { margin-right: 0.55em; color: var(--text-3); }
+  .step p { margin-top: 16px; color: var(--text-2); max-width: 26rem; text-wrap: pretty; }
   .folds { margin-top: 48px; max-width: var(--measure); }
   .fold { border-top: 1px solid var(--line); }
   .fold:last-child { border-bottom: 1px solid var(--line); }
@@ -193,8 +208,13 @@
 
   /* ---------- tablet and phone ---------- */
   @media (max-width: 899px) {
-    .feature-b .wrap { display: block; }
-    .feature-b .shots { margin: 36px 0 0; height: auto; max-width: none; aspect-ratio: 4 / 3; }
+    .feature-b .head { display: block; }
+    .feature-b .head .lead { margin-top: 18px; padding-bottom: 0; }
+    /* narrow cards: the drawn dialog fills more of its card so its words stay readable */
+    .dlg { width: 86cqw; padding: 7.4cqw 5.4cqw 5.4cqw; }
+    .dlg .says { font-size: min(6.4cqw, 1.375rem); }
+    .dlg .btn { height: 12.4cqw; font-size: min(4.9cqw, 1.0625rem); }
+    .dlg--row .where { font-size: min(4.4cqw, 0.9375rem); }
   }
   @media (max-width: 699px) {
     .nav { height: 56px; }
@@ -204,7 +224,7 @@
     .hero .br { display: inline; }
     .hero .line { margin-top: 20px; }
     .cta { flex-direction: column; align-items: flex-start; margin-top: 24px; }
-    .film { margin-top: 36px; aspect-ratio: 9 / 16; width: min(100%, calc(78vh * 9 / 16)); width: min(100%, calc(78svh * 9 / 16)); }
+    .film { margin: 36px auto 0; aspect-ratio: 9 / 16; width: min(100%, calc(78vh * 9 / 16)); width: min(100%, calc(78svh * 9 / 16)); }
     .snd { right: 14px; top: 14px; }
     .prints { left: 5cqw; right: 5cqw; top: 40cqw; gap: 3cqw; }
     .print img { aspect-ratio: 1 / 2; object-position: var(--x, 50%) 50%; }
@@ -213,10 +233,16 @@
     /* small screens: the 22 corner would cut into the app's own status line, so app screens use the 12 corner */
     .screen { border-radius: var(--r-control); }
     .feature-a .screen { margin-top: 28px; }
-    .keys { flex-direction: column; margin-top: 28px; }
+    .shots { margin-top: 28px; }
+    .demo { display: block; margin-top: 16px; }
+    .result { font-size: 1rem; }
+    .keys { gap: 28px; margin-top: 22px; }
+    .keybtn { flex-direction: column; align-items: flex-start; gap: 12px; padding: 0; }
+    .keybtn .key { --k: 64px; }
     .feature-c h2 { margin-top: 32px; }
     .open-head { flex-direction: column; align-items: flex-start; }
     .steps { grid-template-columns: 1fr; gap: 36px; margin-top: 36px; }
+    .diagram { aspect-ratio: 3 / 2; }
     .folds { margin-top: 36px; }
     .foot { flex-direction: column; }
   }
@@ -234,6 +260,7 @@
   .film video { background: #0A0A0B url(film-16x9.webp) center / cover no-repeat; }
   @media (max-width: 699px) { .film video { background-image: url(film-9x16.webp); } }
   .keybtn { cursor: default; }
+  .result { display: none; }
 </style></noscript>
 </head>
 <body>
@@ -256,7 +283,7 @@
     </div>
 
     <div class="film" id="film" data-state="poster">
-      <video preload="none" controls muted loop playsinline tabindex="0" aria-label="Film of the app: bursts chosen with one key each. 22 seconds.">
+      <video preload="none" controls muted loop playsinline tabindex="0" aria-label="Film of the app: bursts chosen with one key each.">
         <source src="film-9x16.mp4" type="video/mp4" media="(max-width: 699px)">
         <source src="film-16x9.mp4" type="video/mp4">
       </video>
@@ -279,28 +306,30 @@
     <p class="lead">Photos taken within two seconds are shown together, so you decide once.</p>
     <figure class="screen">
       <picture>
-        <source media="(max-width: 699px)" srcset="img/moment-phone-780.webp 780w, img/moment-phone-1536.webp 1536w" sizes="calc(100vw - 40px)" width="1536" height="1440">
-        <img src="img/moment-1296.webp" srcset="img/moment-1296.webp 1296w, img/moment-2592.webp 2560w" sizes="(min-width: 1464px) 1320px, calc(100vw - 10vw)" width="1296" height="729" loading="lazy" decoding="async" alt="The app showing three photos of one burst side by side: a surfer under the lip of a green wave. A strip along the bottom groups the shoot into moments.">
+        <source media="(max-width: 699px)" srcset="img/moment-tall-700.webp 700w, img/moment-tall-1196.webp 1196w" sizes="calc(100vw - 40px)" width="1196" height="2408">
+        <img src="img/moment-1280.webp" srcset="img/moment-1280.webp 1280w, img/moment-2560.webp 2560w" sizes="(min-width: 1464px) 1320px, 90vw" width="1280" height="600" loading="lazy" decoding="async" alt="The app showing the three photos of one burst together: a surfer under the lip of a green wave.">
       </picture>
     </figure>
+    <p class="mono spec">Reads RAW, RAW+JPEG pairs, HEIC and video.</p>
   </section>
 
-  <!-- 2b. split: the two keys, driven by the visitor -->
-  <section class="feature feature-b" id="keys" data-shows="kept">
-    <div class="wrap">
-      <div class="words">
-        <h2>Two keys do the work.</h2>
-        <p class="lead">Down drops the whole burst. Return keeps the frame you are on and drops the rest.</p>
-        <div class="keys">
-          <button class="keybtn" type="button" data-key="down" aria-pressed="false"><span class="key key--down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/></svg></span><span><span class="sr">Down key: </span>None of these</span></button>
-          <button class="keybtn" type="button" data-key="return" aria-pressed="true"><span class="key key--return"><span class="lg" aria-hidden="true">return</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 10.5 4.5 15 9 19.5"/></svg></span><span><span class="sr">Return key: </span>Only this one</span></button>
-        </div>
-        <p class="sr" role="status" aria-live="polite" id="keys-say"></p>
+  <!-- 2b. the two keys, driven by the visitor: the same burst before a key, after Down, after Return -->
+  <section class="wrap feature feature-b" id="keys" data-shows="before">
+    <div class="head">
+      <h2>Two keys do the work.</h2>
+      <p class="lead">Down drops the burst. Return keeps the frame you are on.</p>
+    </div>
+    <figure class="screen shots" role="img" aria-label="The app showing one burst of three photos. The middle one is selected.">
+      <img class="shot-before" src="img/keys-before-976.webp" srcset="img/keys-before-976.webp 976w, img/keys-before-1952.webp 1952w" sizes="(min-width: 1464px) 1320px, 90vw" width="976" height="320" loading="lazy" decoding="async" alt="">
+      <img class="shot-dropped" src="img/keys-down-976.webp" srcset="img/keys-down-976.webp 976w, img/keys-down-1952.webp 1952w" sizes="(min-width: 1464px) 1320px, 90vw" width="976" height="320" loading="lazy" decoding="async" alt="">
+      <img class="shot-kept" src="img/keys-return-976.webp" srcset="img/keys-return-976.webp 976w, img/keys-return-1952.webp 1952w" sizes="(min-width: 1464px) 1320px, 90vw" width="976" height="320" loading="lazy" decoding="async" alt="">
+    </figure>
+    <div class="demo">
+      <p class="mono result" id="keys-result" role="status" aria-live="polite">Press a key.</p>
+      <div class="keys">
+        <button class="keybtn" type="button" data-key="down" aria-pressed="false"><span class="key key--down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/></svg></span><span><span class="sr">Down key: </span>None of these</span></button>
+        <button class="keybtn" type="button" data-key="return" aria-pressed="false"><span class="key key--return"><span class="lg" aria-hidden="true">return</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 10.5 4.5 15 9 19.5"/></svg></span><span><span class="sr">Return key: </span>Only this one</span></button>
       </div>
-      <figure class="screen shots">
-        <img class="shot-dropped" src="img/dropped-1280.webp" srcset="img/dropped-1280.webp 1280w, img/dropped-2560.webp 2560w" sizes="(min-width: 900px) 1100px, 135vw" width="1280" height="720" loading="lazy" decoding="async" alt="The app right after Down: the next burst is on screen and the status line reads Dropped 3.">
-        <img class="shot-kept" src="img/kept-1280.webp" srcset="img/kept-1280.webp 1280w, img/kept-2560.webp 2560w" sizes="(min-width: 900px) 1100px, 135vw" width="1280" height="720" loading="lazy" decoding="async" alt="The app right after Return: the next burst is on screen and the status line reads Kept 1, dropped 2.">
-      </figure>
     </div>
   </section>
 
@@ -324,34 +353,22 @@
     </div>
     <ol class="steps">
       <li class="step">
-        <figure>
-          <div class="diagram" role="img" aria-label="Diagram of the macOS warning. The button to press is Done.">
-            <span class="mono n" aria-hidden="true">1</span>
-            <span class="dlg" aria-hidden="true"><span class="says">Apple could not verify … is free of malware.</span><span class="press">Done</span></span>
-          </div>
-          <figcaption class="mono cap">diagram</figcaption>
-        </figure>
-        <p>Drag the app into Applications and open it. macOS blocks it. Click Done.</p>
+        <div class="diagram" role="img" aria-label="Diagram of the macOS warning. The button to press is Done.">
+          <span class="dlg" aria-hidden="true"><span class="says">“<span data-name>Sift</span>” Not Opened</span><span class="btns"><span class="btn">Move to Trash</span><span class="btn press">Done</span></span></span>
+        </div>
+        <p><span class="mono n" aria-hidden="true">1</span> Move the app to Applications and open it. Click Done.</p>
       </li>
       <li class="step">
-        <figure>
-          <div class="diagram" role="img" aria-label="Diagram of the Security part of System Settings. The button to press is Open Anyway.">
-            <span class="mono n" aria-hidden="true">2</span>
-            <span class="dlg dlg--row" aria-hidden="true"><span class="says">… was blocked to protect your Mac.</span><span class="press">Open Anyway</span></span>
-          </div>
-          <figcaption class="mono cap">diagram</figcaption>
-        </figure>
-        <p>Open System Settings, then Privacy&nbsp;&amp;&nbsp;Security. Scroll to Security and click Open Anyway.</p>
+        <div class="diagram" role="img" aria-label="Diagram of the Security part of System Settings. The button to press is Open Anyway.">
+          <span class="dlg dlg--row" aria-hidden="true"><span class="where">Security</span><span class="says">“<span data-name>Sift</span>” was blocked to protect your Mac.</span><span class="btns"><span class="btn press">Open Anyway</span></span></span>
+        </div>
+        <p><span class="mono n" aria-hidden="true">2</span> In System Settings, open Privacy&nbsp;&amp;&nbsp;Security. Under Security, click Open Anyway.</p>
       </li>
       <li class="step">
-        <figure>
-          <div class="diagram" role="img" aria-label="Diagram of the password prompt. The button to press is OK.">
-            <span class="mono n" aria-hidden="true">3</span>
-            <span class="dlg" aria-hidden="true"><span class="says">Enter your password to allow this.</span><span class="field"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="press">OK</span></span>
-          </div>
-          <figcaption class="mono cap">diagram</figcaption>
-        </figure>
-        <p>Confirm with your password. From now on it opens like any app.</p>
+        <div class="diagram" role="img" aria-label="Diagram of the question macOS asks next. The button to press is Open Anyway.">
+          <span class="dlg" aria-hidden="true"><span class="says">Open “<span data-name>Sift</span>”?</span><span class="btns"><span class="btn">Done</span><span class="btn press">Open Anyway</span></span></span>
+        </div>
+        <p><span class="mono n" aria-hidden="true">3</span> Click Open Anyway again and enter your password. It now opens like any app.</p>
       </li>
     </ol>
     <div class="folds">
@@ -371,7 +388,7 @@
   <section class="limits">
     <div class="wrap">
       <h3>What it does not do.</h3>
-      <p>No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. Apple Silicon only. Tested so far on macOS 27.</p>
+      <p>No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. Tested so far on macOS 27.</p>
     </div>
   </section>
 
@@ -399,7 +416,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 
-  // the name: nav lockup, title and meta tags, the app's file name in the Terminal fold
+  // the name: nav lockup, title and meta tags, the first-open cards, the app's file name in the Terminal fold
   $$("[data-name]").forEach((el) => { el.textContent = NAME; });
   $$("[data-tpl]").forEach((el) => {
     const text = el.getAttribute("data-tpl").replace("{name}", NAME);
@@ -463,14 +480,23 @@
   if (still.matches) play.hidden = false; else start();
 
   // ---- the two keys ----
-  const demo = $("#keys"), say = $("#keys-say"), keys = $$("[data-key]", demo);
-  const result = { down: ["dropped", "Dropped 3"], return: ["kept", "Kept 1, dropped 2"] };
+  // One burst, three real stills of it: before a key, after Down, after Return. The words are the app's own.
+  const demo = $("#keys"), out = $("#keys-result"), shots = $(".shots", demo), keys = $$("[data-key]", demo);
+  const after = { down: "dropped", return: "kept" };
+  const states = {
+    before: ["Press a key.", "The app showing one burst of three photos. The middle one is selected."],
+    dropped: ["Dropped 3", "The same burst after Down: all three photos are dimmed and marked as dropped."],
+    kept: ["Kept 1, dropped 2", "The same burst after Return: the middle photo is kept. The other two are dimmed and marked as dropped."]
+  };
   let near = false;
   function cap(which) { return $(".key", keys.find((b) => b.dataset.key === which)); }
+  // the pressed key stays lit; pressing it again puts the burst back
   function choose(which) {
-    demo.dataset.shows = result[which][0];
-    keys.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === which)));
-    say.textContent = "The picture now shows: " + result[which][1];
+    const next = demo.dataset.shows === after[which] ? "before" : after[which];
+    demo.dataset.shows = next;
+    keys.forEach((b) => b.setAttribute("aria-pressed", String(next !== "before" && b.dataset.key === which)));
+    out.textContent = states[next][0];
+    shots.setAttribute("aria-label", states[next][1]);
   }
   function tap(which) {
     const k = cap(which);

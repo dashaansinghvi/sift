@@ -4,7 +4,7 @@ How to install Sift, open your first folder, sort bursts by moment, and get your
 
 ## 1. Install and first open
 
-Download the latest zip (`Sift-1.0.1-arm64.zip`) from [GitHub Releases](https://github.com/dashaansinghvi/sift/releases/latest), unzip it, and drag `Sift.app` into `/Applications`.
+Download the latest zip (`Sift.zip`) from [GitHub Releases](https://github.com/dashaansinghvi/sift/releases/latest), unzip it, and drag `Sift.app` into `/Applications`.
 
 Sift is ad-hoc signed and not notarized by Apple, so macOS blocks the first launch until you allow it once.
 

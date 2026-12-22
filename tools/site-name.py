@@ -6,7 +6,7 @@
 
 The name lives in the NAME constant at the top of the script in docs/index.html. The same value
 is repeated as plain text for visitors without JavaScript (the nav lockup, the title and meta
-tags, the app's file name in the Terminal fold) and as --name in docs/tokens.css. This keeps
+tags, the first-open cards, the app's file name in the Terminal fold) and as --name in docs/tokens.css. This keeps
 those copies equal. Links (the repository and the download file) are not changed here."""
 import html, os, re, sys
 
@@ -59,7 +59,7 @@ def main():
         print("name:", name)
         for b in bad:
             print("FAIL:", b)
-        print("ok: the name is in the nav lockup, the title and meta tags and the Terminal fold only" if not bad else "")
+        print("ok: the name is in the nav lockup, the title and meta tags, the first-open cards and the Terminal fold only" if not bad else "")
         sys.exit(1 if bad else 0)
     name = sys.argv[1]
     open(PAGE, "w").write(render(page, name))
