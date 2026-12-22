@@ -6,7 +6,7 @@ Sift is a free, open-source Mac app for picking photos and videos before you edi
 
 Photos taken within 2 seconds of each other are one **moment**. Most moments hold nothing you want, or only one shot worth keeping, so Sift makes "none of these" and "only this one" single keys. No AI, no account, nothing leaves your Mac.
 
-[Download the latest release](https://github.com/dashaansinghvi/sift/releases/latest) · [Read the tutorial](docs/tutorial.md) · [Project page](https://dashaansinghvi.github.io/sift/) · [Report a bug or send feedback](https://github.com/dashaansinghvi/sift/issues/new/choose)
+[Download Sift for Mac](https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip) · [Read the tutorial](docs/tutorial.md) · [Project page](https://dashaansinghvi.github.io/sift/) · [Report a bug or send feedback](https://github.com/dashaansinghvi/sift/issues/new/choose)
 
 [![Sift showing a burst as one moment. Click to watch the 28 second film.](docs/moment.jpg)](https://dashaansinghvi.github.io/sift/#film)
 
