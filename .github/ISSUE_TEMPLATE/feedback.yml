@@ -1,0 +1,49 @@
+name: Feedback
+description: Share how a real shoot went, what felt slow or confusing, or what you wish Sift did.
+title: "[Feedback]: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Honest feedback from real shoots is the whole point of sharing Sift. Short answers are great.
+  - type: input
+    id: shoot
+    attributes:
+      label: What did you try Sift on?
+      description: Rough photo count, camera or phone, and file types.
+      placeholder: "Example: 450 travel photos from a Fuji X-T5, RAW + JPEG"
+    validations:
+      required: false
+  - type: textarea
+    id: friction
+    attributes:
+      label: What felt confusing, slow, or missing?
+      description: Including anything tricky during install or your first folder.
+      placeholder: Tell us where you got stuck or slowed down.
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked well?
+      placeholder: "Optional: keys, views, or file handling you liked."
+    validations:
+      required: false
+  - type: dropdown
+    id: next-shoot
+    attributes:
+      label: Would you use Sift on your next shoot?
+      options:
+        - Yes
+        - Maybe, if one or two things change
+        - No
+    validations:
+      required: false
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version (optional)
+      placeholder: "Example: macOS 15.3 on MacBook Pro M3"
+    validations:
+      required: false

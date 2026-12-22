@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the Sift tutorial
+    url: https://dashaansinghvi.github.io/sift/tutorial.html
+    about: Step-by-step install, keys, views, file safety, and common problems.
+  - name: Download the latest release
+    url: https://github.com/dashaansinghvi/sift/releases/latest
+    about: Get the latest prebuilt Sift zip for Apple Silicon Macs.

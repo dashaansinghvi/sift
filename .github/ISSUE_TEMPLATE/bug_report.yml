@@ -1,0 +1,81 @@
+name: Bug report
+description: Something broke, crashed, or did not behave as expected.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please do not upload private photos unless you are comfortable sharing them publicly.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what went wrong, including any banner or error message you saw.
+      placeholder: "Example: I opened a folder of 300 RAW + JPEG photos and pressed Return..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we trigger the same behavior?
+      placeholder: |
+        1. Open a folder on Mac or camera card
+        2. Switch to Moment view
+        3. Press ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+      placeholder: Describe what you expected Sift to do.
+    validations:
+      required: false
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How did you install Sift?
+      options:
+        - Prebuilt zip from GitHub Releases (v1.0)
+        - Built from source (./build.sh)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version and Mac model
+      description: Check Apple menu > About This Mac.
+      placeholder: "Example: macOS 15.3, MacBook Air M2"
+    validations:
+      required: true
+  - type: dropdown
+    id: source-type
+    attributes:
+      label: Where were the photos stored?
+      options:
+        - Folder on my Mac
+        - External SSD or hard drive
+        - Camera card (DCIM)
+        - Not sure / happened before opening a folder
+    validations:
+      required: false
+  - type: checkboxes
+    id: file-types
+    attributes:
+      label: File types in the folder (select any that apply)
+      options:
+        - label: JPEG / HEIC
+        - label: RAW + JPEG pair
+        - label: RAW only
+        - label: Video (MP4 / MOV / M4V)
+        - label: Live Photos
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Copy or Move mode, approximate number of photos, or screenshots of the issue.
+    validations:
+      required: false
