@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Read the Sift tutorial
-    url: https://dashaansinghvi.github.io/sift/tutorial.html
+    url: https://github.com/dashaansinghvi/sift/blob/main/docs/tutorial.md
     about: Step-by-step install, keys, views, file safety, and common problems.
   - name: Download the latest release
     url: https://github.com/dashaansinghvi/sift/releases/latest

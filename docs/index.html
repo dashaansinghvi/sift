@@ -158,12 +158,15 @@
   .open { margin-top: var(--gap); scroll-margin-top: 24px; }
   .open-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; }
   .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 48px; padding: 0; list-style: none; }
-  .diagram { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-panel); background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: clamp(18px, 2.2vw, 30px); }
-  .diagram .n { position: absolute; left: clamp(18px, 2.2vw, 30px); top: clamp(16px, 2vw, 26px); color: var(--text-3); }
-  .diagram .says { font: 500 clamp(1.0625rem, 1.55vw, 1.3125rem)/1.24 var(--font); letter-spacing: -0.02em; max-width: 17em; text-wrap: balance; }
-  .diagram .field { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: var(--r-control); box-shadow: 0 0 0 1px var(--line-strong) inset; width: min(100%, 13rem); }
-  .diagram .field i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); }
-  .diagram .press { align-self: flex-start; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: var(--r-control); background: var(--pick); color: var(--on-pick); font: 600 0.9375rem/1 var(--font); letter-spacing: -0.01em; white-space: nowrap; }
+  .diagram { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-panel); background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; padding: 14% 9% 9%; container-type: inline-size; }
+  .diagram .n { position: absolute; left: 6.5cqw; top: 5.5cqw; color: var(--text-3); }
+  .dlg { display: grid; gap: 4.4cqw; width: 70cqw; padding: 6.4cqw 5.4cqw 5.4cqw; border-radius: var(--r-control); background: var(--raised); box-shadow: 0 0 0 1px var(--line-strong), 0 6cqw 12cqw -7cqw rgba(0, 0, 0, 0.55); text-align: center; }
+  .dlg--row { width: 78cqw; text-align: left; }
+  .dlg--row .press { justify-self: end; }
+  .dlg .says { font: 500 min(5.2cqw, 1.3125rem)/1.22 var(--font); letter-spacing: -0.015em; text-wrap: balance; }
+  .dlg .field { display: flex; align-items: center; gap: 1.9cqw; height: 11cqw; padding: 0 4cqw; border-radius: var(--r-control); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong) inset; }
+  .dlg .field i { width: 2cqw; height: 2cqw; border-radius: 50%; background: var(--text-2); }
+  .dlg .press { display: grid; place-items: center; height: 11cqw; padding: 0 4.8cqw; border-radius: var(--r-control); background: var(--pick); color: var(--on-pick); font: 600 min(4.6cqw, 1.125rem)/1 var(--font); letter-spacing: -0.01em; white-space: nowrap; }
   .cap { margin-top: 10px; color: var(--text-3); }
   .step p { margin-top: 12px; color: var(--text-2); max-width: 26rem; text-wrap: pretty; }
   .folds { margin-top: 48px; max-width: var(--measure); }
@@ -203,18 +206,15 @@
     .cta { flex-direction: column; align-items: flex-start; margin-top: 24px; }
     .film { margin-top: 36px; aspect-ratio: 9 / 16; width: min(100%, calc(78vh * 9 / 16)); width: min(100%, calc(78svh * 9 / 16)); }
     .snd { right: 14px; top: 14px; }
-    .prints { left: 5cqw; right: 5cqw; top: 52cqw; gap: 3cqw; }
-    .print img { aspect-ratio: 3 / 5; }
+    .prints { left: 5cqw; right: 5cqw; top: 40cqw; gap: 3cqw; }
+    .print img { aspect-ratio: 1 / 2; object-position: var(--x, 50%) 50%; }
     .poster::before { width: 170cqw; height: 170cqw; top: 46%; }
-    .poster .key { --k: 14cqw; top: 114cqw; }
+    .poster .key { --k: 15cqw; top: 121cqw; }
     .feature-a .screen { margin-top: 28px; }
     .keys { flex-direction: column; margin-top: 28px; }
     .feature-c h2 { margin-top: 32px; }
     .open-head { flex-direction: column; align-items: flex-start; }
     .steps { grid-template-columns: 1fr; gap: 36px; margin-top: 36px; }
-    .diagram { padding: 22px; }
-    .diagram .n { left: 22px; top: 18px; }
-    .diagram .says { font-size: 1.25rem; }
     .folds { margin-top: 36px; }
     .foot { flex-direction: column; }
   }
@@ -260,9 +260,9 @@
       </video>
       <div class="poster" aria-hidden="true">
         <div class="prints">
-          <figure class="print is-dropped" style="--i:0"><img src="img/burst-0008.webp" width="900" height="600" alt="" fetchpriority="high" decoding="async"></figure>
+          <figure class="print is-dropped" style="--i:0;--x:54%"><img src="img/burst-0008.webp" width="900" height="600" alt="" fetchpriority="high" decoding="async"></figure>
           <figure class="print is-kept" style="--i:1"><img src="img/burst-0009.webp" width="900" height="600" alt="" fetchpriority="high" decoding="async"></figure>
-          <figure class="print is-dropped" style="--i:2"><img src="img/burst-0010.webp" width="900" height="600" alt="" decoding="async"></figure>
+          <figure class="print is-dropped" style="--i:2;--x:44%"><img src="img/burst-0010.webp" width="900" height="600" alt="" decoding="async"></figure>
         </div>
         <span class="key key--return is-down"><span class="lg">return</span><svg viewBox="0 0 24 24"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 10.5 4.5 15 9 19.5"/></svg></span>
       </div>
@@ -325,8 +325,7 @@
         <figure>
           <div class="diagram" role="img" aria-label="Diagram of the macOS warning. The button to press is Done.">
             <span class="mono n" aria-hidden="true">1</span>
-            <span class="says" aria-hidden="true">Apple could not verify … is free of malware.</span>
-            <span class="press" aria-hidden="true">Done</span>
+            <span class="dlg" aria-hidden="true"><span class="says">Apple could not verify … is free of malware.</span><span class="press">Done</span></span>
           </div>
           <figcaption class="mono cap">diagram</figcaption>
         </figure>
@@ -336,8 +335,7 @@
         <figure>
           <div class="diagram" role="img" aria-label="Diagram of the Security part of System Settings. The button to press is Open Anyway.">
             <span class="mono n" aria-hidden="true">2</span>
-            <span class="says" aria-hidden="true">… was blocked to protect your Mac.</span>
-            <span class="press" aria-hidden="true">Open Anyway</span>
+            <span class="dlg dlg--row" aria-hidden="true"><span class="says">… was blocked to protect your Mac.</span><span class="press">Open Anyway</span></span>
           </div>
           <figcaption class="mono cap">diagram</figcaption>
         </figure>
@@ -347,9 +345,7 @@
         <figure>
           <div class="diagram" role="img" aria-label="Diagram of the password prompt. The button to press is OK.">
             <span class="mono n" aria-hidden="true">3</span>
-            <span class="says" aria-hidden="true">Enter your password to allow this.</span>
-            <span class="field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="press" aria-hidden="true">OK</span>
+            <span class="dlg" aria-hidden="true"><span class="says">Enter your password to allow this.</span><span class="field"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="press">OK</span></span>
           </div>
           <figcaption class="mono cap">diagram</figcaption>
         </figure>

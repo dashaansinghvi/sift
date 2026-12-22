@@ -1,86 +1,51 @@
 # Sift
 
-Choose photos by moment, not one by one.
+**Keep the one.**
 
-Sift is a free, open-source Mac app for picking photos and videos before you edit. One screen, mostly one hand.
+A free Mac app for choosing photos. One key keeps the best frame of a burst. One key drops them all.
 
-Photos taken within 2 seconds of each other are one **moment**. Most moments hold nothing you want, or only one shot worth keeping, so Sift makes "none of these" and "only this one" single keys. No AI, no account, nothing leaves your Mac.
+[Download for Mac](https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip). Free. Apple Silicon. macOS 14 or later.
 
-[Download Sift for Mac](https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip) · [Read the tutorial](docs/tutorial.md) · [Project page](https://dashaansinghvi.github.io/sift/) · [Report a bug or send feedback](https://github.com/dashaansinghvi/sift/issues/new/choose)
+[![The app showing three photos of one burst side by side](docs/img/moment-1296.webp)](https://dashaansinghvi.github.io/sift/)
 
-[![Sift showing a burst as one moment. Click to watch the 28 second film.](docs/moment.jpg)](https://dashaansinghvi.github.io/sift/#film)
+## A burst is one moment.
 
-[Watch the 28 second film](https://dashaansinghvi.github.io/sift/#film) · [Watch the 79 second tutorial](https://dashaansinghvi.github.io/sift/tutorial.html)
+Photos taken within two seconds are shown together, so you decide once.
 
-Photos: [Daniel Ramirez](https://commons.wikimedia.org/wiki/File:South_Swell_Surf_%286-4-13-6-5-13%29_-_Bowls_%289178903979%29.jpg), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons, scaled and cropped.
+## Two keys do the work.
 
-## Install and first open
+Down drops the whole burst. Return keeps the frame you are on and drops the rest.
 
-Download the zip from [Releases](https://github.com/dashaansinghvi/sift/releases/latest), unzip it, and drag `Sift.app` into `/Applications`.
+| Key | In the app |
+| --- | --- |
+| ↓ | None of these |
+| Return | Only this one |
 
-Sift is ad-hoc signed and not notarized by Apple, so macOS blocks it the first time. The right-click trick from older macOS versions no longer works on macOS 15 and later. Use Apple's steps for your version ([Apple Support](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) and [Safely open apps on your Mac](https://support.apple.com/en-us/102445)):
+Every other key and view is in [docs/tutorial.md](docs/tutorial.md).
 
-### macOS 15 Sequoia and later
+## Originals stay where they are.
 
-1. Double-click `Sift.app` once so macOS shows the warning, then close the warning.
-2. Open **Apple menu > System Settings**, click **Privacy & Security** in the sidebar, and scroll down to **Security**.
-3. Click **Open Anyway** next to the note about Sift (the button stays there for about an hour after you try to open the app).
-4. Click **Open** (or **Open Anyway**) when the warning appears again, enter your Mac login password if asked, and click **OK**.
+By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac.
 
-After that, double-clicking opens Sift as usual.
+## Open it the first time.
 
-### macOS 14 Sonoma
+Apple has not notarized this app, so macOS asks you once.
 
-1. Find `Sift.app` in **Finder** (not Launchpad).
-2. Control-click (or right-click) `Sift.app` and pick **Open** from the shortcut menu.
-3. Click **Open** in the dialog. You can also use **Open Anyway** in **System Settings > Privacy & Security > Security** within about an hour of trying to open the app.
+1. Drag the app into Applications and open it. macOS blocks it. Click Done.
+2. Open System Settings, then Privacy & Security. Scroll to Security and click Open Anyway.
+3. Confirm with your password. From now on it opens like any app.
 
-After that, double-clicking opens Sift as usual.
+On macOS 14: Control-click the app in Finder, choose Open, then click Open.
 
-### Terminal alternative (macOS 14 and 15+)
-
-If `Sift.app` is in `/Applications`:
+With Terminal, if the app is in Applications:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Sift.app
 ```
 
-## Keys
+## What it does not do.
 
-Folders open in **Moment** view so you see a burst side by side (up to four frames at once).
-
-| Key | In Moment view | In One view |
-| --- | --- | --- |
-| ↓ | None of these. Next moment. (If you already kept a shot in this moment, drops only the rest.) | Reject. Next photo. |
-| Return | Only this one. Drop the rest, next moment. | Only this one. Drop the rest of the moment, next moment. |
-| ↑ | Keep this one and stay in the moment. | Pick. Next photo. |
-| ← → | Move between frames (`Shift + ← / →` jumps by moment). | Move between frames (`Shift + ← / →` jumps by moment). |
-| ⌘Z | Undo (`⇧⌘Z` redoes). | Undo (`⇧⌘Z` redoes). |
-
-See [docs/tutorial.md](docs/tutorial.md) for the full walkthrough, or press `?` inside Sift to open the keys sheet.
-
-![All view](docs/all.png)
-![Keys](docs/keys.png)
-
-## What it does
-
-- Three views: **Moment** side by side (`C`), **One** (`E`), and **All** (`G`).
-- `Space` or `Z` switches between fit and 100% pixels on photos. Moment view shares the pan position across the visible tiles.
-- `1` to `5` sets stars (`0` clears) and `Shift + 1` to `5` rates and advances. The **Photos** menu can turn on auto-advance for plain ratings. `Option + 1` to `9` picks an album.
-- Checks (`O` grids, `⇧O` turns the golden spiral, `R` crop previews, `W` exposure marks, `S` focus marks) and the Info panel (`I`) with histogram and EXIF.
-- The **Show** menu filters by mark, stars, photo or video, and album. `Control-0` clears all filters.
-- Picks are copied (default) or moved to a folder next to the source. On a camera card (`DCIM`), only Copy is available and nothing on the card is moved or deleted.
-- RAW + JPEG pairs, sidecars (`xmp`, `aae`, `thm`), and iPhone Live Photos (`heic` + `mov`) travel together. Videos (`mp4`, `mov`, `m4v`) play inline in One view (`J`, `K`, `L`, `Space`, `,`, `.`, `M`).
-- Everything stays on your Mac. No account, no cloud, no analytics. Clicking the optional **Map** button in Info for a GPS-tagged photo opens Apple Maps in your browser.
-
-## Limits
-
-- Prebuilt zip is Apple Silicon (`arm64`) only.
-- Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later. So far 1.0.1 is tested only on macOS 27, so please report it if it does not open on your Mac.
-- Not notarized by Apple, so macOS requires the one-time first-open steps above.
-- Sift does not open by itself when you plug in a camera card. Open Sift and any mounted card with a `DCIM` folder shows up at the top of the Welcome list.
-- No AI picking. On one real shoot of 832 photos (274 moments), AI scoring found the chosen frame in 17 of 41 moments, where chance was 15, so it was left out.
-- Unsupported video types (`avi`, `mts`, `m2ts`, `mkv`, `crm`, `braw`, `wmv`, `webm`) are skipped; Sift counts them and tells you how many were left out.
+No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. Apple Silicon only. Tested so far on macOS 27.
 
 ## Build and run
 
@@ -109,8 +74,10 @@ The self-test checks culling, keys, undo/redo, and file safety on copies. `Sourc
 
 ## Feedback
 
-Tried Sift on a real shoot or hit a bug? Open a [bug report or feedback issue](https://github.com/dashaansinghvi/sift/issues/new/choose).
+[Site](https://dashaansinghvi.github.io/sift/) · [Send feedback](https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml) · [Report a bug](https://github.com/dashaansinghvi/sift/issues/new/choose)
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Photos by [Daniel Ramirez](https://commons.wikimedia.org/wiki/File:South_Swell_Surf_(6-4-13-6-5-13)_-_Bowls_(9178903979).jpg), "South Swell Surf", [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons. Scaled and cropped. The site's fonts are Instrument Sans and Geist Mono, both under the SIL Open Font License ([docs/fonts](docs/fonts)).
