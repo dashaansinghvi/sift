@@ -807,14 +807,14 @@
           </p>
         </div>
 
-        <!-- Film slot: shows ./one.png while docs/sift-film.mp4 is missing; swaps to video automatically when docs/sift-film.mp4 is present. -->
-        <div class="media-stage" id="film-slot" data-film="./sift-film.mp4" data-poster="./one.png">
-          <div class="media-frame" id="film-frame">
-            <img src="./one.png" width="900" height="507" alt="Sift in One view showing a photo on stage, the moment filmstrip underneath, and the five-key action bar.">
+        <div class="media-stage" id="film">
+          <div class="media-frame">
+            <video controls muted playsinline preload="metadata" poster="./moment.jpg" style="display:block;width:100%;height:auto;aspect-ratio:16/9" aria-label="Silent 28 second film with on-screen text: a burst becomes one moment, Down clears it, Return keeps one photo.">
+              <source src="./sift-film.mp4" type="video/mp4">
+            </video>
           </div>
           <div class="media-caption">
-            <span id="film-caption">One view with the moment filmstrip and five-key bar. Press C to compare a whole moment side by side.</span>
-            <span class="media-badge" id="film-badge">Real screenshot</span>
+            <span>The real app, 28 seconds, no sound. Photos: <a href="https://commons.wikimedia.org/wiki/File:South_Swell_Surf_(6-4-13-6-5-13)_-_Bowls_(9178903979).jpg">Daniel Ramirez</a>, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, via Wikimedia Commons, scaled and cropped.</span>
           </div>
         </div>
       </div>
@@ -1080,35 +1080,6 @@
             setTimeout(function () { copyBtn.textContent = "Copy command"; }, 1800);
           }).catch(function () {});
         });
-      }
-
-      var slot = document.getElementById("film-slot");
-      var frame = document.getElementById("film-frame");
-      var caption = document.getElementById("film-caption");
-      var badge = document.getElementById("film-badge");
-      if (slot && frame && (location.protocol === "http:" || location.protocol === "https:")) {
-        var filmUrl = slot.getAttribute("data-film");
-        var posterUrl = slot.getAttribute("data-poster");
-        fetch(filmUrl, { method: "HEAD" }).then(function (res) {
-          var ct = (res.headers.get("content-type") || "").toLowerCase();
-          if (!res.ok || (ct && ct.indexOf("video/") !== 0 && ct.indexOf("application/octet-stream") !== 0)) {
-            return;
-          }
-          var video = document.createElement("video");
-          video.controls = true;
-          video.playsInline = true;
-          video.preload = "metadata";
-          video.poster = posterUrl;
-          video.setAttribute("aria-label", "Short demo of Sift sorting photo moments");
-          var source = document.createElement("source");
-          source.src = filmUrl;
-          source.type = "video/mp4";
-          video.appendChild(source);
-          frame.innerHTML = "";
-          frame.appendChild(video);
-          if (caption) caption.textContent = "Real screen recording of Sift sorting bursts by moment.";
-          if (badge) badge.textContent = "Demo film";
-        }).catch(function () {});
       }
     })();
   </script>

@@ -8,9 +8,11 @@ Photos taken within 2 seconds of each other are one **moment**. Most moments hol
 
 [Download the latest release](https://github.com/dashaansinghvi/sift/releases/latest) · [Read the tutorial](docs/tutorial.md) · [Project page](https://dashaansinghvi.github.io/sift/) · [Report a bug or send feedback](https://github.com/dashaansinghvi/sift/issues/new/choose)
 
-<!-- Media slot: place docs/sift-film.mp4 (or a demo preview) here once ready. -->
+[![Sift showing a burst as one moment. Click to watch the 28 second film.](docs/moment.jpg)](https://dashaansinghvi.github.io/sift/#film)
 
-![One view](docs/one.png)
+[Watch the 28 second film](https://dashaansinghvi.github.io/sift/#film) · [Watch the 79 second tutorial](https://dashaansinghvi.github.io/sift/tutorial.html)
+
+Photos: [Daniel Ramirez](https://commons.wikimedia.org/wiki/File:South_Swell_Surf_%286-4-13-6-5-13%29_-_Bowls_%289178903979%29.jpg), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons, scaled and cropped.
 
 ## Install and first open
 

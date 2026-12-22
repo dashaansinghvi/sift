@@ -2,6 +2,8 @@
 
 How to install Sift, open your first folder, sort bursts by moment, and get your picks out. Every detail here was checked directly in `Sources/`.
 
+Prefer to watch? [79 second video tutorial](https://dashaansinghvi.github.io/sift/tutorial.html).
+
 ## 1. Install and first open
 
 Download the latest zip (`Sift-1.0.1-arm64.zip`) from [GitHub Releases](https://github.com/dashaansinghvi/sift/releases/latest), unzip it, and drag `Sift.app` into `/Applications`.
