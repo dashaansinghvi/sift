@@ -803,7 +803,7 @@
             <a class="btn btn-secondary" href="#install">First-open steps</a>
           </div>
           <p class="meta-note">
-            Apple Silicon (arm64) &middot; macOS 14+ source &middot; Ad-hoc signed, not notarized (<a href="#install">see Open Anyway steps</a>)
+            Apple Silicon (arm64) &middot; macOS 14 or later &middot; Ad-hoc signed, not notarized (<a href="#install">see Open Anyway steps</a>)
           </p>
         </div>
 
@@ -993,7 +993,7 @@
           <h3>Limits</h3>
           <ul>
             <li>Prebuilt download is Apple Silicon (<code>arm64</code>) only.</li>
-            <li>The source code targets macOS 14 Sonoma or later. Note that the v1.0 prebuilt zip was compiled with a macOS 27.0 minimum deployment flag, so on macOS 14 to 26 you should build from source with <code>./build.sh</code> until a rebuilt release zip is posted.</li>
+            <li>Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later.</li>
             <li>Not notarized by Apple, so macOS requires the one-time first-open steps above.</li>
             <li>Does not open by itself when you plug in a camera card. Open Sift and mounted cards with a <code>DCIM</code> folder appear at the top of the Welcome list.</li>
             <li>Unsupported video types (<code>avi</code>, <code>mts</code>, <code>m2ts</code>, <code>mkv</code>, <code>crm</code>, <code>braw</code>, <code>wmv</code>, <code>webm</code>) are skipped and reported by count.</li>

@@ -4,7 +4,7 @@ How to install Sift, open your first folder, sort bursts by moment, and get your
 
 ## 1. Install and first open
 
-Download the latest zip (`Sift-1.0-arm64.zip`) from [GitHub Releases](https://github.com/dashaansinghvi/sift/releases/latest), unzip it, and drag `Sift.app` into `/Applications`.
+Download the latest zip (`Sift-1.0.1-arm64.zip`) from [GitHub Releases](https://github.com/dashaansinghvi/sift/releases/latest), unzip it, and drag `Sift.app` into `/Applications`.
 
 Sift is ad-hoc signed and not notarized by Apple, so macOS blocks the first launch until you allow it once.
 
@@ -33,7 +33,7 @@ If `Sift.app` is in `/Applications`:
 xattr -dr com.apple.quarantine /Applications/Sift.app
 ```
 
-> The prebuilt zip is for Apple Silicon Macs (`arm64`). Sift's source targets macOS 14 Sonoma or later, though the v1.0 prebuilt zip currently carries a macOS 27.0 minimum deployment flag. If you are on macOS 14 to 26 and the v1.0 zip will not open, build from source with `./build.sh` (see the [README](../README.md#build-and-run)).
+> The prebuilt zip is for Apple Silicon Macs (`arm64`). Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later.
 
 ## 2. Open a folder
 
@@ -159,7 +159,7 @@ Reopening a folder brings back your marks, stars, albums, destination settings, 
 - **"The card was removed":** plug the camera card back in to keep going.
 - **Missing videos:** Sift skips formats macOS cannot play natively (`avi`, `mts`, `m2ts`, `mkv`, `crm`, `braw`, `wmv`, `webm`) and reports how many were left out.
 - **Folder access asks again after rebuilding from source:** ad-hoc builds via `./build.sh` get a new signature each time, resetting macOS folder permissions.
-- **Prebuilt v1.0 app will not launch on macOS 14 to 26:** the v1.0 zip currently carries a macOS 27.0 minimum deployment flag; build from source with `./build.sh` until a rebuilt zip is posted.
+- **Sift 1.0 will not launch on macOS 14 to 26:** that release was built for macOS 27 only. Download 1.0.1 or later.
 
 ## 10. How to send feedback
 

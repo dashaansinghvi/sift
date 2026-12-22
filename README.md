@@ -74,7 +74,7 @@ See [docs/tutorial.md](docs/tutorial.md) for the full walkthrough, or press `?` 
 ## Limits
 
 - Prebuilt zip is Apple Silicon (`arm64`) only.
-- The source code targets macOS 14 Sonoma or later. Note that the v1.0 prebuilt zip was compiled with a macOS 27.0 minimum deployment flag, so on macOS 14 to 26 you should build from source with `./build.sh` until a rebuilt release zip is posted.
+- Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later.
 - Not notarized by Apple, so macOS requires the one-time first-open steps above.
 - Sift does not open by itself when you plug in a camera card. Open Sift and any mounted card with a `DCIM` folder shows up at the top of the Welcome list.
 - No AI picking. On one real shoot of 832 photos (274 moments), AI scoring found the chosen frame in 17 of 41 moments, where chance was 15, so it was left out.

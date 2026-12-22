@@ -15,7 +15,8 @@ elif [[ "$1" == install && -d /Applications/Sift.app ]] &&
     exit 1
 fi
 rm -rf "$A" build/Sift.iconset; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources" build/Sift.iconset
-swiftc -O -swift-version 5 -parse-as-library -o "$A/Contents/MacOS/Sift" Sources/*.swift 2>&1 | grep -E "error" && exit 1 || true
+# Without -target the app would only open on the macOS version that built it.
+swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" -o "$A/Contents/MacOS/Sift" Sources/*.swift
 swiftc -o build/icon icon.swift && build/icon build/Sift.iconset && iconutil -c icns -o "$A/Contents/Resources/Sift.icns" build/Sift.iconset
 cat > "$A/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -23,7 +24,7 @@ cat > "$A/Contents/Info.plist" <<P
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Sift</string><key>CFBundleIdentifier</key><string>$BID</string>
 <key>CFBundleExecutable</key><string>Sift</string><key>CFBundleIconFile</key><string>Sift</string>
-<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundleVersion</key><string>1</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0.1</string><key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSDesktopFolderUsageDescription</key><string>To show the photos in your folder and put your picks next to it.</string>

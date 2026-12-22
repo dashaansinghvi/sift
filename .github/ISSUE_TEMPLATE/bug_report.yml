@@ -38,7 +38,7 @@ body:
     attributes:
       label: How did you install Sift?
       options:
-        - Prebuilt zip from GitHub Releases (v1.0)
+        - Prebuilt zip from GitHub Releases (1.0.1)
         - Built from source (./build.sh)
         - Other
     validations:

@@ -236,7 +236,7 @@
 
     <h2 id="install">1. Install and open Sift</h2>
     <ol>
-      <li>Download the latest zip from <a href="https://github.com/dashaansinghvi/sift/releases/latest">GitHub Releases</a> (<code>Sift-1.0-arm64.zip</code>).</li>
+      <li>Download the latest zip from <a href="https://github.com/dashaansinghvi/sift/releases/latest">GitHub Releases</a> (<code>Sift-1.0.1-arm64.zip</code>).</li>
       <li>Double-click the zip to unzip it, then drag <code>Sift.app</code> into your <code>Applications</code> folder.</li>
       <li>Open Sift for the first time. Because Sift is free, open source, and not notarized by Apple, macOS blocks the first launch until you allow it once.</li>
     </ol>
@@ -263,7 +263,7 @@
     <pre><code>xattr -dr com.apple.quarantine /Applications/Sift.app</code></pre>
 
     <div class="callout">
-      <p><strong>Requirements note:</strong> The prebuilt app is for Apple Silicon Macs (<code>arm64</code>). Sift's source code targets macOS 14 Sonoma or later, though the v1.0 prebuilt zip currently carries a macOS 27.0 minimum deployment flag. If you are on macOS 14 to 26 and the v1.0 zip will not open, build from source with <code>./build.sh</code> (see the <a href="https://github.com/dashaansinghvi/sift#build-and-run">README</a>).</p>
+      <p><strong>Requirements note:</strong> The prebuilt app is for Apple Silicon Macs (<code>arm64</code>). Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later.</p>
     </div>
 
     <h2 id="open">2. Open a folder</h2>
@@ -424,7 +424,7 @@
       <li><strong>"The card was removed":</strong> plug the camera card back in to continue culling.</li>
       <li><strong>Some videos did not appear:</strong> Sift skips formats macOS cannot play natively (<code>avi</code>, <code>mts</code>, <code>m2ts</code>, <code>mkv</code>, <code>crm</code>, <code>braw</code>, <code>wmv</code>, <code>webm</code>) and tells you how many were left out.</li>
       <li><strong>macOS keeps asking for folder permission after rebuilding from source:</strong> ad-hoc builds via <code>./build.sh</code> get a fresh signature each time, which resets macOS privacy grants for that build.</li>
-      <li><strong>Prebuilt v1.0 app will not launch on macOS 14 to 26:</strong> the v1.0 zip currently carries a macOS 27.0 minimum deployment flag; build from source with <code>./build.sh</code> until a rebuilt release zip is posted.</li>
+      <li><strong>Sift 1.0 will not launch on macOS 14 to 26:</strong> that release was built for macOS 27 only. Download 1.0.1 or later.</li>
     </ul>
 
     <h2 id="feedback">10. How to send feedback</h2>
