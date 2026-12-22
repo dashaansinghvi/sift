@@ -1,0 +1,209 @@
+/* Brand tokens. 22 Dec 2026. Used by the site, the film, the reel and later the app.
+   The product name is NOT in this file's rules: it lives in one place only, --name below
+   (and data-name on <html>). Change it there and nothing else here needs to change.
+   Dark is the home theme (it matches the app's Theme.swift). Light is "daylight".
+   Theme: follows the system; force with <html data-theme="dark|light">.
+   Fonts: both are SIL Open Font License, self-hosted in ./fonts (see fonts/LICENCE.txt). */
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/InstrumentSans-var.woff2") format("woff2");
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("fonts/GeistMono-var.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark light;
+
+  --name: "Sift";   /* the only place the product name is written in CSS */
+
+  /* ---------- colour: dark (home) ---------- */
+  --bg: #0E0E0F;            /* app canvas */
+  --surface: #17171A;       /* app surface */
+  --raised: #222226;        /* keys, chips, raised panels */
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #EDEDEF;          /* 16.5:1 on bg */
+  --text-2: #9A9AA2;        /* 6.9:1 */
+  --text-3: #7C7C86;        /* 4.7:1, captions on bg only */
+  --pick: #5FD08A;          /* the one accent. Means "kept". 10:1 on bg */
+  --on-pick: #07130B;       /* text on a pick-coloured button, 9.8:1 */
+  --drop: #F0645A;          /* only where the app itself shows "dropped" */
+  --focus: #5B9DFF;         /* the app's selection ring. Never decoration */
+  --scrim: rgba(0, 0, 0, 0.78);
+  --shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 2px 0 0 rgba(255, 255, 255, 0.04) inset;
+  --glow: radial-gradient(60% 60% at 50% 50%, rgba(95, 208, 138, 0.22), rgba(95, 208, 138, 0) 70%);
+
+  /* constant in both themes: marks that sit on photos and app screens */
+  --pick-mark: #5FD08A;
+  --dropped-opacity: 0.36;  /* a dropped frame: this opacity, saturate(0.25) */
+
+  /* ---------- type ---------- */
+  --font: "Instrument Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --display-size: clamp(3.5rem, 9.2vw, 8.5rem);   /* 56 to 136 px */
+  --display-line: 0.96;   /* one-line headlines may go to 0.88 */
+  --display-track: -0.05em;
+  --display-weight: 600;
+  --display-stretch: 92%;
+
+  --h2-size: clamp(2rem, 4.4vw, 3.75rem);         /* 32 to 60 px */
+  --h2-line: 1;
+  --h2-track: -0.04em;
+
+  --h3-size: clamp(1.375rem, 2vw, 1.75rem);       /* 22 to 28 px */
+  --h3-line: 1.15;
+  --h3-track: -0.025em;
+
+  --lead-size: clamp(1.125rem, 1.5vw, 1.375rem);  /* 18 to 22 px */
+  --lead-line: 1.4;
+  --body-size: 1.0625rem;                         /* 17 px */
+  --body-line: 1.5;
+  --small-size: 0.875rem;                         /* 14 px */
+  --mono-size: 0.8125rem;                         /* 13 px, EXIF lines, keys, paths */
+  --mono-track: 0.01em;
+
+  /* ---------- space: 4 px base ---------- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
+  --s-9: 112px;
+  --s-10: 160px;
+  --gutter: clamp(20px, 5vw, 72px);   /* page side margin */
+  --measure: 34rem;                   /* longest line of running text */
+  --page: 1320px;                     /* widest content */
+
+  /* ---------- corners: three sizes, one rule each ---------- */
+  --r-photo: 4px;     /* photos and frames: almost square, like a print */
+  --r-control: 12px;  /* buttons, keys, chips, inputs */
+  --r-panel: 22px;    /* app windows, film player, panels */
+  /* the app icon is the only squircle */
+
+  /* ---------- motion ---------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);     /* things arriving, the lift */
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);      /* things leaving, the drop */
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);   /* camera and section moves */
+  --t-press: 90ms;    /* key goes down */
+  --t-fast: 160ms;    /* hover, the pick bar drawing */
+  --t-drop: 240ms;    /* dropped frames fall and dim */
+  --t-lift: 320ms;    /* the kept frame rises */
+  --t-move: 640ms;    /* camera move, section change */
+  --stagger: 40ms;    /* between frames of one burst */
+  --lift-y: -7%;      /* the kept frame rises by this much of its height */
+  --lift-scale: 1.04;
+  --drop-y: 5%;
+
+  /* ---------- sound (for film and reel builders; not CSS, kept here as the single source) ----------
+     tempo 120 bpm, one beat = 0.5 s = 15 frames at 30 fps. Cuts land on beats.
+     mix -14 LUFS integrated, peak -1 dBTP, music bed -22 LUFS under the key sounds. */
+}
+
+/* ---------- colour: light (daylight) ---------- */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #F4F5F3;
+    --surface: #FFFFFF;
+    --raised: #E8EAE6;
+    --line: rgba(14, 14, 15, 0.10);
+    --line-strong: rgba(14, 14, 15, 0.20);
+    --text: #0E0E0F;        /* 17.6:1 */
+    --text-2: #55575C;      /* 6.6:1 */
+    --text-3: #6E7076;      /* 4.5:1 */
+    --pick: #117A39;        /* 5.0:1 as text, white on it 5.4:1 */
+    --on-pick: #FFFFFF;
+    --drop: #C2372E;
+    --focus: #2F6FE0;
+    --scrim: rgba(14, 14, 15, 0.6);
+    --shadow: 0 30px 80px -24px rgba(20, 40, 28, 0.28), 0 0 0 1px rgba(14, 14, 15, 0.06);
+    --glow: radial-gradient(60% 60% at 50% 50%, rgba(17, 122, 57, 0.14), rgba(17, 122, 57, 0) 70%);
+  }
+}
+:root[data-theme="light"] {
+  --bg: #F4F5F3;
+  --surface: #FFFFFF;
+  --raised: #E8EAE6;
+  --line: rgba(14, 14, 15, 0.10);
+  --line-strong: rgba(14, 14, 15, 0.20);
+  --text: #0E0E0F;
+  --text-2: #55575C;
+  --text-3: #6E7076;
+  --pick: #117A39;
+  --on-pick: #FFFFFF;
+  --drop: #C2372E;
+  --focus: #2F6FE0;
+  --scrim: rgba(14, 14, 15, 0.6);
+  --shadow: 0 30px 80px -24px rgba(20, 40, 28, 0.28), 0 0 0 1px rgba(14, 14, 15, 0.06);
+  --glow: radial-gradient(60% 60% at 50% 50%, rgba(17, 122, 57, 0.14), rgba(17, 122, 57, 0) 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-press: 1ms;
+    --t-fast: 1ms;
+    --t-drop: 1ms;
+    --t-lift: 1ms;
+    --t-move: 1ms;
+    --stagger: 0ms;
+    --lift-y: 0%;
+    --lift-scale: 1;
+    --drop-y: 0%;
+  }
+}
+
+/* ---------- the few shared pieces every surface uses ---------- */
+.t-display { font: var(--display-weight) var(--display-size) / var(--display-line) var(--font); letter-spacing: var(--display-track); font-stretch: var(--display-stretch); }
+.t-h2 { font: 600 var(--h2-size) / var(--h2-line) var(--font); letter-spacing: var(--h2-track); font-stretch: var(--display-stretch); }
+.t-h3 { font: 600 var(--h3-size) / var(--h3-line) var(--font); letter-spacing: var(--h3-track); }
+.t-lead { font: 400 var(--lead-size) / var(--lead-line) var(--font); color: var(--text-2); }
+.t-mono { font: 500 var(--mono-size) / 1.4 var(--font-mono); letter-spacing: var(--mono-track); font-variant-numeric: tabular-nums; }
+
+/* the button: one kind only */
+.button {
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 52px; padding: 0 22px;
+  font: 600 1.0625rem/1 var(--font); letter-spacing: -0.01em; white-space: nowrap;
+  color: var(--on-pick); background: var(--pick);
+  border: 0; border-radius: var(--r-control); text-decoration: none; cursor: pointer;
+  transition: transform var(--t-press) var(--ease-out), filter var(--t-fast) var(--ease-out);
+}
+.button:hover { filter: brightness(1.08); }
+.button:active { transform: translateY(1px) scale(0.985); }
+.button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+/* a key: the brand's second object after the frame */
+.keycap {
+  display: inline-grid; place-items: center;
+  min-width: 2.4em; height: 2.4em; padding: 0 0.6em;
+  font: 500 1em/1 var(--font-mono);
+  color: var(--text); background: var(--raised);
+  border-radius: var(--r-control);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 0.18em 0 0 rgba(0, 0, 0, 0.45);
+}
+
+/* a frame of a burst (a <figure> holding one <img>), and its two states */
+.frame img { display: block; width: 100%; border-radius: var(--r-photo); }
+.frame { display: block; transition: transform var(--t-lift) var(--ease-out), opacity var(--t-drop) var(--ease-in), filter var(--t-drop) var(--ease-in); }
+.frame { position: relative; }
+.frame.is-kept { transform: translateY(var(--lift-y)) scale(var(--lift-scale)); z-index: 1; }
+.frame.is-kept::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 3%); height: max(6px, 2%); border-radius: 99px; background: var(--pick-mark); }
+.frame.is-dropped { transform: translateY(var(--drop-y)); opacity: var(--dropped-opacity); filter: saturate(0.25); }
+
+/* the pick bar under one word of a headline: <span class="the-one">one</span> */
+.the-one { position: relative; display: inline-block; transform: translateY(-0.045em); }
+.the-one::after { content: ""; position: absolute; left: 0.03em; right: 0.05em; bottom: -0.1em; height: 0.058em; border-radius: 99px; background: var(--pick); }
+
+/* the name, written once: <span class="name"></span> prints --name */
+.name::before { content: var(--name); }

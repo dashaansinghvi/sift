@@ -1,0 +1,3 @@
+Instrument Sans (variable, latin): SIL Open Font License 1.1, (c) The Instrument Sans Project Authors, github.com/Instrument/instrument-sans
+Geist Mono (variable, latin): SIL Open Font License 1.1, (c) The Geist Project Authors, github.com/vercel/geist-font
+Both files downloaded 22 Dec 2026 from fonts.gstatic.com. The OFL allows bundling, embedding and self-hosting; it does not allow selling the font files on their own.

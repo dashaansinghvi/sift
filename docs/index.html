@@ -1,1087 +1,516 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sift for Mac: Choose photos by moment, not one by one</title>
-  <meta name="description" content="A free, open-source Mac app for picking photos and videos before you edit. Photos taken within 2 seconds become one moment. No AI, no account, nothing leaves your Mac.">
-  <meta name="color-scheme" content="dark light">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='13' fill='%231c1c1e'/%3E%3Crect x='11' y='21' width='12' height='19' rx='2' fill='%235c5c60'/%3E%3Crect x='41' y='21' width='12' height='19' rx='2' fill='%235c5c60'/%3E%3Crect x='25' y='15' width='14' height='22' rx='2.5' fill='%23f5f5f5'/%3E%3Crect x='25' y='41' width='14' height='3.5' rx='1.75' fill='%236bcc85'/%3E%3C/svg%3E">
-  <style>
-    :root {
-      --bg: #f6f6f3;
-      --surface: #ffffff;
-      --surface-raised: #ecece7;
-      --surface-hover: #e2e2dc;
-      --border: rgba(20, 20, 22, 0.12);
-      --border-strong: rgba(20, 20, 22, 0.22);
-      --text: #141416;
-      --muted: #52525b;
-      --pick: #17693a;
-      --pick-soft: rgba(23, 105, 58, 0.11);
-      --pick-ink: #ffffff;
-      --reject: #b42318;
-      --reject-soft: rgba(180, 35, 24, 0.1);
-      --focus: #175cd3;
-      --focus-soft: rgba(23, 92, 211, 0.1);
-      --warn: #8a5300;
-      --warn-soft: rgba(180, 105, 0, 0.11);
-      --shadow: 0 10px 30px rgba(20, 20, 22, 0.08);
-      --radius: 14px;
-      --radius-sm: 8px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
-      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-      --max: 1080px;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0e0e0f;
-        --surface: #17171a;
-        --surface-raised: #222226;
-        --surface-hover: #2c2c31;
-        --border: rgba(255, 255, 255, 0.1);
-        --border-strong: rgba(255, 255, 255, 0.2);
-        --text: #ededef;
-        --muted: #a6a6b0;
-        --pick: #5fd08a;
-        --pick-soft: rgba(95, 208, 138, 0.13);
-        --pick-ink: #08120c;
-        --reject: #ff837a;
-        --reject-soft: rgba(240, 100, 90, 0.14);
-        --focus: #7ab3ff;
-        --focus-soft: rgba(91, 157, 255, 0.14);
-        --warn: #f5c451;
-        --warn-soft: rgba(245, 196, 81, 0.13);
-        --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-      }
-    }
-
-    :root[data-theme="dark"] {
-      --bg: #0e0e0f;
-      --surface: #17171a;
-      --surface-raised: #222226;
-      --surface-hover: #2c2c31;
-      --border: rgba(255, 255, 255, 0.1);
-      --border-strong: rgba(255, 255, 255, 0.2);
-      --text: #ededef;
-      --muted: #a6a6b0;
-      --pick: #5fd08a;
-      --pick-soft: rgba(95, 208, 138, 0.13);
-      --pick-ink: #08120c;
-      --reject: #ff837a;
-      --reject-soft: rgba(240, 100, 90, 0.14);
-      --focus: #7ab3ff;
-      --focus-soft: rgba(91, 157, 255, 0.14);
-      --warn: #f5c451;
-      --warn-soft: rgba(245, 196, 81, 0.13);
-      --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-      *, *::before, *::after {
-        transition-duration: 0.01ms !important;
-        animation-duration: 0.01ms !important;
-      }
-    }
-
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      font-size: 16px;
-      line-height: 1.6;
-      color: var(--text);
-      background: var(--bg);
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-    }
-
-    a {
-      color: var(--focus);
-      text-underline-offset: 0.18em;
-    }
-
-    a:hover {
-      opacity: 0.88;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--focus);
-      outline-offset: 3px;
-      border-radius: 4px;
-    }
-
-    .skip-link {
-      position: absolute;
-      left: 12px;
-      top: -100px;
-      z-index: 100;
-      background: var(--text);
-      color: var(--bg);
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .skip-link:focus {
-      top: 12px;
-    }
-
-    .wrap {
-      width: 100%;
-      max-width: var(--max);
-      margin: 0 auto;
-      padding: 0 24px;
-    }
-
-    /* Header */
-    .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: color-mix(in srgb, var(--bg) 88%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .header-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      min-height: 60px;
-      padding-top: 8px;
-      padding-bottom: 8px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--text);
-      text-decoration: none;
-      font-weight: 650;
-      font-size: 17px;
-      letter-spacing: -0.015em;
-    }
-
-    .brand-icon {
-      width: 28px;
-      height: 28px;
-      flex-shrink: 0;
-    }
-
-    .site-nav {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .site-nav a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 500;
-      padding: 6px 10px;
-      border-radius: 7px;
-    }
-
-    .site-nav a:hover {
-      color: var(--text);
-      background: var(--surface-raised);
-      opacity: 1;
-    }
-
-    .theme-btn {
-      appearance: none;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      padding: 6px 11px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-
-    .theme-btn:hover {
-      background: var(--surface-raised);
-    }
-
-    /* Hero */
-    .hero {
-      padding: 56px 0 36px;
-    }
-
-    .hero-top {
-      max-width: 720px;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 550;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 18px;
-    }
-
-    .eyebrow-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: var(--pick);
-    }
-
-    h1 {
-      margin: 0 0 16px;
-      font-size: clamp(2rem, 4.4vw, 3.25rem);
-      line-height: 1.08;
-      letter-spacing: -0.03em;
-      font-weight: 700;
-    }
-
-    .lead {
-      margin: 0 0 28px;
-      font-size: clamp(1.05rem, 1.8vw, 1.22rem);
-      line-height: 1.55;
-      color: var(--muted);
-      max-width: 62ch;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 10px 20px;
-      border-radius: 10px;
-      font-size: 15px;
-      font-weight: 600;
-      text-decoration: none;
-      border: 1px solid transparent;
-      cursor: pointer;
-    }
-
-    .btn-primary {
-      background: var(--pick);
-      color: var(--pick-ink);
-    }
-
-    .btn-primary:hover {
-      opacity: 0.92;
-    }
-
-    .btn-secondary {
-      background: var(--surface);
-      color: var(--text);
-      border-color: var(--border-strong);
-    }
-
-    .btn-secondary:hover {
-      background: var(--surface-raised);
-      opacity: 1;
-    }
-
-    .meta-note {
-      margin: 0;
-      font-size: 13.5px;
-      color: var(--muted);
-    }
-
-    /* Media stage (clean film slot with real screenshot fallback) */
-    .media-stage {
-      margin-top: 36px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: var(--shadow);
-    }
-
-    .media-frame {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 900 / 507;
-      background: #0e0e0f;
-    }
-
-    .media-frame img,
-    .media-frame video {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .media-caption {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      padding: 12px 16px;
-      font-size: 13.5px;
-      color: var(--muted);
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-    }
-
-    .media-badge {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 9px;
-      border-radius: 999px;
-      background: var(--surface-raised);
-      color: var(--text);
-    }
-
-    /* Sections */
-    section.block {
-      padding: 48px 0;
-      border-top: 1px solid var(--border);
-    }
-
-    h2 {
-      margin: 0 0 12px;
-      font-size: clamp(1.45rem, 2.5vw, 1.9rem);
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-      font-weight: 650;
-    }
-
-    h3 {
-      margin: 0 0 8px;
-      font-size: 1.05rem;
-      line-height: 1.3;
-      font-weight: 650;
-    }
-
-    .section-intro {
-      margin: 0 0 28px;
-      color: var(--muted);
-      max-width: 64ch;
-    }
-
-    /* Five keys */
-    .key-grid {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    @media (max-width: 980px) {
-      .key-grid {
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      }
-    }
-
-    .key-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .key-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    kbd {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 30px;
-      min-height: 28px;
-      padding: 2px 8px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      background: var(--surface-raised);
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      box-shadow: inset 0 -1px 0 var(--border-strong);
-    }
-
-    .key-card kbd {
-      min-width: 40px;
-      min-height: 34px;
-      font-size: 15px;
-      padding: 4px 10px;
-    }
-
-    .tag {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .tag-pick {
-      color: var(--pick);
-      background: var(--pick-soft);
-    }
-
-    .tag-reject {
-      color: var(--reject);
-      background: var(--reject-soft);
-    }
-
-    .tag-nav {
-      color: var(--focus);
-      background: var(--focus-soft);
-    }
-
-    .key-card p {
-      margin: 0;
-      font-size: 14.5px;
-      color: var(--muted);
-    }
-
-    .key-card .key-title {
-      color: var(--text);
-      font-weight: 600;
-      font-size: 15px;
-    }
-
-    /* Screenshots / views */
-    .shot-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .shot-card {
-      margin: 0;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .shot-card img {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 900 / 507;
-      background: #0e0e0f;
-    }
-
-    .shot-card figcaption {
-      padding: 16px 18px;
-      border-top: 1px solid var(--border);
-    }
-
-    .shot-card figcaption strong {
-      display: block;
-      margin-bottom: 4px;
-      font-size: 15px;
-    }
-
-    .shot-card figcaption span {
-      display: block;
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .view-strip {
-      margin-top: 18px;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .mini-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-    }
-
-    .mini-card p {
-      margin: 8px 0 0;
-      font-size: 14.5px;
-      color: var(--muted);
-    }
-
-    /* Two-column editorial cards */
-    .two-col {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-    }
-
-    .panel p {
-      margin: 0 0 12px;
-      color: var(--muted);
-      font-size: 15px;
-    }
-
-    .panel p:last-child {
-      margin-bottom: 0;
-    }
-
-    .panel ul,
-    .panel ol {
-      margin: 10px 0 0;
-      padding-left: 20px;
-      color: var(--muted);
-      font-size: 15px;
-    }
-
-    .panel li {
-      margin-bottom: 8px;
-    }
-
-    .panel li:last-child {
-      margin-bottom: 0;
-    }
-
-    .panel li strong {
-      color: var(--text);
-    }
-
-    /* Install section */
-    .step-badge {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 650;
-      padding: 3px 9px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-      background: var(--focus-soft);
-      color: var(--focus);
-    }
-
-    .step-badge-alt {
-      background: var(--surface-raised);
-      color: var(--text);
-    }
-
-    .code-box {
-      margin-top: 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-    }
-
-    .code-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .code-head span {
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .copy-btn {
-      appearance: none;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-raised);
-      color: var(--text);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 550;
-      padding: 5px 11px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-
-    .copy-btn:hover {
-      background: var(--surface-hover);
-    }
-
-    pre {
-      margin: 0;
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-raised);
-      border: 1px solid var(--border);
-      overflow-x: auto;
-      font-family: var(--font-mono);
-      font-size: 13.5px;
-      line-height: 1.5;
-    }
-
-    code {
-      font-family: var(--font-mono);
-      font-size: 0.9em;
-    }
-
-    .limits-box {
-      margin-top: 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--warn);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-    }
-
-    .limits-box h3 {
-      margin-bottom: 10px;
-    }
-
-    .limits-box ul {
-      margin: 0;
-      padding-left: 20px;
-      color: var(--muted);
-      font-size: 14.5px;
-    }
-
-    .limits-box li {
-      margin-bottom: 6px;
-    }
-
-    .limits-box li strong {
-      color: var(--text);
-    }
-
-    /* Footer */
-    .site-footer {
-      border-top: 1px solid var(--border);
-      padding: 32px 0 44px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .footer-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
-    .footer-links a {
-      color: var(--muted);
-      text-decoration: none;
-    }
-
-    .footer-links a:hover {
-      color: var(--text);
-      text-decoration: underline;
-    }
-
-    @media (max-width: 820px) {
-      .shot-grid,
-      .view-strip,
-      .two-col {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 560px) {
-      .wrap {
-        padding: 0 16px;
-      }
-      .hero {
-        padding: 34px 0 24px;
-      }
-      section.block {
-        padding: 34px 0;
-      }
-      .site-nav {
-        width: 100%;
-        justify-content: flex-start;
-        gap: 4px;
-      }
-      .site-nav a {
-        padding: 6px 8px;
-        font-size: 13.5px;
-      }
-      .actions {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .btn {
-        width: 100%;
-      }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The product name is written by the constants at the top of the script at the end of this page.
+     Every place that shows it carries data-name or data-tpl; the text in the HTML is the same value
+     for visitors without JavaScript. To change it everywhere: python3 tools/site-name.py "New name" -->
+<title data-tpl="{name}. Keep the one.">Sift. Keep the one.</title>
+<meta name="description" content="A free Mac app for choosing photos. One key keeps the best frame of a burst. One key drops them all.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0E0E0F" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F4F5F3" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" data-tpl="{name}" content="Sift">
+<meta property="og:title" data-tpl="{name}. Keep the one." content="Sift. Keep the one.">
+<meta property="og:description" content="A free Mac app for choosing photos. One key keeps the best frame of a burst. One key drops them all.">
+<meta property="og:url" content="https://dashaansinghvi.github.io/sift/">
+<meta property="og:image" content="https://dashaansinghvi.github.io/sift/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://dashaansinghvi.github.io/sift/">
+<link rel="icon" type="image/png" href="img/icon-64.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" href="fonts/InstrumentSans-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; color: var(--text); font: 400 var(--body-size)/var(--body-line) var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  img, video, svg { display: block; }
+  img { max-width: 100%; height: auto; }
+  h1, h2, h3, p, figure { margin: 0; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .skip { position: absolute; left: var(--gutter); top: 12px; z-index: 5; padding: 10px 14px; border-radius: var(--r-control); background: var(--raised); color: var(--text); transform: translateY(-200%); }
+  .skip:focus { transform: none; }
+
+  /* page frame: one column of content, widest 1320 */
+  .wrap { width: 100%; max-width: calc(var(--page) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+  main { overflow-x: hidden; overflow-x: clip; }
+  :root { --edge: max(var(--gutter), calc((100vw - var(--page)) / 2)); --gap: clamp(72px, 7.8vw, 112px); }
+
+  h2 { font: 600 var(--h2-size)/var(--h2-line) var(--font); letter-spacing: var(--h2-track); font-stretch: var(--display-stretch); text-wrap: balance; }
+  h3 { font: 600 var(--h3-size)/var(--h3-line) var(--font); letter-spacing: var(--h3-track); }
+  .lead { font: 400 var(--lead-size)/var(--lead-line) var(--font); color: var(--text-2); max-width: var(--measure); text-wrap: pretty; letter-spacing: -0.005em; }
+  h2 + .lead { margin-top: 18px; }
+  .mono { font: 500 var(--mono-size)/1.4 var(--font-mono); letter-spacing: var(--mono-track); font-variant-numeric: tabular-nums; }
+
+  /* a real app screen, framed: always dark, in both themes */
+  .screen { position: relative; overflow: hidden; border-radius: var(--r-panel); background: #0E0E0F; box-shadow: var(--shadow); }
+  .screen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.13) inset; pointer-events: none; }
+  .screen img { width: 100%; }
+
+  /* small controls on the film and the command (not buttons in the page's sense: the page has one button) */
+  .chip { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 15px; border: 0; border-radius: var(--r-control); font: 500 0.875rem/1 var(--font); cursor: pointer; white-space: nowrap; transition: transform var(--t-press) var(--ease-out), background-color var(--t-fast) var(--ease-out); }
+  .chip:active { transform: translateY(1px) scale(0.985); }
+  .chip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .chip[hidden] { display: none; }
+
+  /* ---------- nav ---------- */
+  .nav { height: 72px; display: flex; align-items: center; justify-content: space-between; }
+  .lockup { display: inline-flex; align-items: center; gap: 0.36em; font: 600 1.5rem/1 var(--font); letter-spacing: -0.04em; font-stretch: 92%; text-decoration: none; }
+  .lockup img { width: 28px; height: 28px; }
+  .nav-link { font: 500 0.9375rem/1 var(--font); color: var(--text-2); text-decoration: none; padding: 10px 0; transition: color var(--t-fast) var(--ease-out); }
+  .nav-link:hover { color: var(--text); }
+
+  /* ---------- hero ---------- */
+  .hero { padding-top: 20px; }
+  .hero h1 { font: 600 clamp(3.5rem, 9.72vw, 9.25rem)/0.88 var(--font); letter-spacing: -0.055em; font-stretch: 90%; margin-left: -0.04em; white-space: nowrap; }
+  .hero .br { display: none; }
+  .hero .line { font: 400 var(--lead-size)/1.36 var(--font); color: var(--text-2); letter-spacing: -0.01em; max-width: 47.5rem; margin-top: 26px; text-wrap: pretty; }
+  .hero .line b { color: var(--text); font-weight: 500; }
+  .cta { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; margin-top: 28px; }
+  .beside { color: var(--text-3); }
+  .button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* the film panel: dark in both themes */
+  .film { position: relative; margin-top: 55px; aspect-ratio: 16 / 9; border-radius: var(--r-panel); overflow: hidden; background: #0A0A0B; color: #EDEDEF; container-type: inline-size; box-shadow: var(--shadow); isolation: isolate; }
+  .film::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset; pointer-events: none; z-index: 4; }
+  .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .film video:focus-visible { outline-offset: -6px; border-radius: 18px; }
+
+  /* the poster: the opening burst, the middle frame kept. Real photos, built from the brand's frame and key. */
+  .poster { position: absolute; inset: 0; z-index: 1; background: #0A0A0B; transition: opacity var(--t-fast) linear, visibility 0s linear var(--t-fast); }
+  .poster::before { content: ""; position: absolute; left: 50%; top: 44%; width: 92cqw; height: 92cqw; translate: -50% -50%; background: radial-gradient(closest-side, rgba(95, 208, 138, 0.26), rgba(95, 208, 138, 0.08) 46%, transparent 70%); }
+  .poster::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent); }
+  .film[data-state="playing"] .poster { opacity: 0; visibility: hidden; }
+  .prints { position: absolute; left: 6cqw; right: 6cqw; top: 12.4cqw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2cqw; z-index: 1; }
+  .print { position: relative; }
+  .print img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r-photo); }
+  .print.is-dropped { transform: translateY(5%); }
+  .print.is-dropped img { opacity: 0.36; filter: saturate(0.25); }
+  .print.is-kept { transform: translateY(-7%) scale(1.04); z-index: 1; }
+  .print.is-kept img { box-shadow: 0 2.4cqw 6cqw -1.8cqw rgba(0, 0, 0, 0.85); }
+  .print.is-kept::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 4.5%); height: max(5px, 0.62cqw); border-radius: 99px; background: var(--pick-mark); transform-origin: 0 50%; }
+  .poster .key { --k: 6.6cqw; position: absolute; left: 50%; top: 37cqw; translate: -50% 0; z-index: 1; }
+
+  /* a key, as in the brand book: dark in both themes */
+  .key { --k: 72px; --key-up: 0 0 0 1px rgba(255, 255, 255, 0.13) inset, 0 1px 0 0 rgba(255, 255, 255, 0.22) inset, 0 calc(var(--k) * 0.085) 0 0 #050506, 0 calc(var(--k) * 0.2) calc(var(--k) * 0.36) -6px rgba(0, 0, 0, 0.55); --key-kept: 0 0 0 1px rgba(95, 208, 138, 0.75) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.7) 0 rgba(95, 208, 138, 0.42); --key-none: 0 0 0 1px rgba(255, 255, 255, 0.6) inset, 0 0 0 0 transparent inset, 0 calc(var(--k) * 0.025) 0 0 #050506, 0 0 calc(var(--k) * 0.6) 0 rgba(255, 255, 255, 0.2); --key-push: translateY(calc(var(--k) * 0.06));
+    position: relative; display: inline-flex; flex: none; width: var(--kw, var(--k)); height: var(--k); border-radius: calc(var(--k) * 0.17); background: linear-gradient(180deg, #303036 0%, #1E1E22 100%); color: #EDEDEF; box-shadow: var(--key-up); transition: transform var(--t-press) var(--ease-in), box-shadow var(--t-press) var(--ease-in), color var(--t-press) linear; }
+  .key svg { margin: auto; width: calc(var(--k) * 0.36); height: calc(var(--k) * 0.36); stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .key--return { --kw: calc(var(--k) * 1.74); }
+  .key--return svg { position: absolute; right: 13%; top: 16%; margin: 0; width: calc(var(--k) * 0.3); height: calc(var(--k) * 0.3); }
+  .key .lg { position: absolute; left: 12%; bottom: 14%; font: 500 calc(var(--k) * 0.17)/1 var(--font-mono); opacity: 0.78; }
+  .key.is-down { transform: var(--key-push); }
+  .key--return.is-down { color: var(--pick-mark); box-shadow: var(--key-kept); }
+  .key--down.is-down { color: #fff; box-shadow: var(--key-none); }
+
+  .film .chip { position: absolute; z-index: 3; color: #EDEDEF; background: rgba(14, 14, 15, 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); }
+  .film .chip:hover { background: rgba(34, 34, 38, 0.86); }
+  .film .chip:focus-visible { outline-color: #EDEDEF; }
+  .snd { right: 24px; top: 24px; }
+  .snd .waves { transition: opacity var(--t-fast) linear; }
+  .snd[aria-pressed="false"] .waves { opacity: 0.38; }
+  .play { left: 50%; top: 50%; translate: -50% -50%; }
+  .play svg { fill: currentColor; stroke: none; }
+
+  /* the one signature moment: the three frames land 40 ms apart, then the middle one lifts with its bar */
+  @media (prefers-reduced-motion: no-preference) {
+    .print { animation: 760ms var(--ease-out) both; animation-delay: calc(var(--i) * var(--stagger)); }
+    .print.is-dropped { animation-name: land-drop; }
+    .print.is-kept { animation-name: land-lift; }
+    .print.is-dropped img { animation: dim 760ms var(--ease-in) both; animation-delay: calc(var(--i) * var(--stagger)); }
+    .print.is-kept::after { animation: bar 760ms var(--ease-out) both; }
+    .poster .key { animation: key 760ms var(--ease-in) both; }
+    @keyframes land-drop { 0% { opacity: 0; transform: scale(1.06); } 21% { opacity: 1; transform: none; } 58% { transform: none; } 100% { transform: translateY(5%); } }
+    @keyframes land-lift { 0% { opacity: 0; transform: scale(1.06); } 21% { opacity: 1; transform: none; } 58% { transform: none; } 100% { transform: translateY(-7%) scale(1.04); } }
+    @keyframes dim { 0%, 58% { opacity: 1; filter: none; } 100% { opacity: 0.36; filter: saturate(0.25); } }
+    @keyframes bar { 0%, 72% { transform: scaleX(0); } 100% { transform: none; } }
+    @keyframes key { 0%, 46% { color: #EDEDEF; transform: none; box-shadow: var(--key-up); } 58%, 100% { color: var(--pick-mark); transform: var(--key-push); box-shadow: var(--key-kept); } }
+  }
+
+  /* ---------- features ---------- */
+  .feature { margin-top: var(--gap); }
+  .hero + .feature { margin-top: clamp(88px, 10vw, 144px); }
+  .feature-a .screen { margin-top: 40px; }
+
+  .feature-b .wrap { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: center; }
+  .feature-b .words { grid-column: 1 / span 5; }
+  .feature-b .shots { grid-column: 6 / -1; position: relative; height: clamp(360px, 42vw, 620px); max-width: calc(620px * 16 / 9); margin-right: calc(-1 * var(--edge) - 40px); }
+  .shots img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 100%; opacity: 0; transition: opacity var(--t-fast) linear, transform var(--t-drop) var(--ease-out); transform: translateY(10px); }
+  [data-shows="dropped"] .shot-dropped, [data-shows="kept"] .shot-kept { opacity: 1; transform: none; }
+  .keys { display: flex; flex-wrap: wrap; gap: 20px 30px; margin-top: 36px; }
+  .keybtn { display: inline-flex; align-items: center; gap: 15px; padding: 0 4px 8px 0; border: 0; background: none; cursor: pointer; color: var(--text-2); text-align: left; -webkit-tap-highlight-color: transparent; transition: color var(--t-fast) linear; }
+  .keybtn[aria-pressed="true"], .keybtn:hover { color: var(--text); }
+  .keybtn:focus-visible { outline-offset: 6px; border-radius: var(--r-control); }
+
+  .feature-c { text-align: center; }
+  .feature-c .screen { width: min(100%, 760px); margin: 0 auto; }
+  .feature-c h2 { margin-top: 44px; }
+  .feature-c .lead { margin-left: auto; margin-right: auto; }
+
+  /* ---------- open it the first time ---------- */
+  .open { margin-top: var(--gap); scroll-margin-top: 24px; }
+  .open-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 48px; padding: 0; list-style: none; }
+  .diagram { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-panel); background: var(--surface); box-shadow: 0 0 0 1px var(--line); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: clamp(18px, 2.2vw, 30px); }
+  .diagram .n { position: absolute; left: clamp(18px, 2.2vw, 30px); top: clamp(16px, 2vw, 26px); color: var(--text-3); }
+  .diagram .says { font: 500 clamp(1.0625rem, 1.55vw, 1.3125rem)/1.24 var(--font); letter-spacing: -0.02em; max-width: 17em; text-wrap: balance; }
+  .diagram .field { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: var(--r-control); box-shadow: 0 0 0 1px var(--line-strong) inset; width: min(100%, 13rem); }
+  .diagram .field i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); }
+  .diagram .press { align-self: flex-start; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: var(--r-control); background: var(--pick); color: var(--on-pick); font: 600 0.9375rem/1 var(--font); letter-spacing: -0.01em; white-space: nowrap; }
+  .cap { margin-top: 10px; color: var(--text-3); }
+  .step p { margin-top: 12px; color: var(--text-2); max-width: 26rem; text-wrap: pretty; }
+  .folds { margin-top: 48px; max-width: var(--measure); }
+  .fold { border-top: 1px solid var(--line); }
+  .fold:last-child { border-bottom: 1px solid var(--line); }
+  .fold summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; cursor: pointer; list-style: none; font-weight: 500; }
+  .fold summary::-webkit-details-marker { display: none; }
+  .fold summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 1.5px solid var(--text-2); border-bottom: 1.5px solid var(--text-2); transform: translateY(-3px) rotate(45deg); transition: transform var(--t-fast) var(--ease-out); }
+  .fold[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+  .fold p { color: var(--text-2); padding-bottom: 18px; }
+  .cmd { display: flex; align-items: center; gap: 10px; margin: -6px 0 20px; }
+  .cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 12px 14px; border-radius: var(--r-control); background: var(--raised); color: var(--text); font: 500 var(--mono-size)/1.4 var(--font-mono); letter-spacing: var(--mono-track); }
+  .cmd .chip { flex: none; background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong) inset; }
+
+  /* ---------- what it does not do: the one tinted band ---------- */
+  .limits { margin-top: var(--gap); background: var(--surface); padding: clamp(56px, 6vw, 84px) 0; }
+  .limits p { margin-top: 14px; color: var(--text-2); max-width: var(--measure); text-wrap: pretty; }
+
+  /* ---------- footer ---------- */
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 32px; padding-top: 32px; padding-bottom: 40px; font-size: var(--small-size); color: var(--text-3); }
+  .foot a { color: var(--text-2); text-decoration: none; transition: color var(--t-fast) linear; }
+  .foot a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .foot nav { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+
+  /* ---------- tablet and phone ---------- */
+  @media (max-width: 899px) {
+    .feature-b .wrap { display: block; }
+    .feature-b .shots { margin: 36px 0 0; height: auto; max-width: none; aspect-ratio: 4 / 3; }
+  }
+  @media (max-width: 699px) {
+    .nav { height: 56px; }
+    .lockup { font-size: 1.3125rem; }
+    .lockup img { width: 26px; height: 26px; }
+    .hero h1 { white-space: normal; line-height: 0.92; }
+    .hero .br { display: inline; }
+    .hero .line { margin-top: 20px; }
+    .cta { flex-direction: column; align-items: flex-start; margin-top: 24px; }
+    .film { margin-top: 36px; aspect-ratio: 9 / 16; width: min(100%, calc(78vh * 9 / 16)); width: min(100%, calc(78svh * 9 / 16)); }
+    .snd { right: 14px; top: 14px; }
+    .prints { left: 5cqw; right: 5cqw; top: 52cqw; gap: 3cqw; }
+    .print img { aspect-ratio: 3 / 5; }
+    .poster::before { width: 170cqw; height: 170cqw; top: 46%; }
+    .poster .key { --k: 14cqw; top: 114cqw; }
+    .feature-a .screen { margin-top: 28px; }
+    .keys { flex-direction: column; margin-top: 28px; }
+    .feature-c h2 { margin-top: 32px; }
+    .open-head { flex-direction: column; align-items: flex-start; }
+    .steps { grid-template-columns: 1fr; gap: 36px; margin-top: 36px; }
+    .diagram { padding: 22px; }
+    .diagram .n { left: 22px; top: 18px; }
+    .diagram .says { font-size: 1.25rem; }
+    .folds { margin-top: 36px; }
+    .foot { flex-direction: column; }
+  }
+  @media (max-width: 379px) {
+    .cmd { flex-direction: column; align-items: stretch; }
+    .cmd .chip { align-self: flex-start; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .film .chip { background: #17171A; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+</style>
+<noscript><style>
+  /* without JavaScript: the film shows its poster and the browser's own controls */
+  .poster, .film .chip { display: none; }
+  .film video { background: #0A0A0B url(film-16x9.webp) center / cover no-repeat; }
+  @media (max-width: 699px) { .film video { background-image: url(film-9x16.webp); } }
+  .keybtn { cursor: default; }
+</style></noscript>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<a class="skip" href="#main">Skip to the page</a>
 
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="./">
-        <svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true">
-          <rect x="4" y="4" width="56" height="56" rx="13" fill="#1c1c1e"/>
-          <rect x="11" y="21" width="12" height="19" rx="2" fill="#5c5c60"/>
-          <rect x="41" y="21" width="12" height="19" rx="2" fill="#5c5c60"/>
-          <rect x="25" y="15" width="14" height="22" rx="2.5" fill="#f5f5f5"/>
-          <rect x="25" y="41" width="14" height="3.5" rx="1.75" fill="#6bcc85"/>
-        </svg>
-        <span>Sift</span>
-      </a>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="#keys">Keys</a>
-        <a href="#views">Views</a>
-        <a href="#install">Install</a>
-        <a href="./tutorial.html">Tutorial</a>
-        <a href="https://github.com/dashaansinghvi/sift/issues/new/choose">Feedback</a>
-        <a href="https://github.com/dashaansinghvi/sift">GitHub</a>
-        <button class="theme-btn" id="theme-toggle" type="button" aria-label="Switch color theme">Theme</button>
-      </nav>
+<header class="wrap nav">
+  <a class="lockup" href="./" aria-label="Home"><img src="img/icon-64.png" width="28" height="28" alt=""><span data-name>Sift</span></a>
+  <a class="nav-link" data-repo href="https://github.com/dashaansinghvi/sift">GitHub</a>
+</header>
+
+<main id="main">
+
+  <!-- 1. hero -->
+  <section class="wrap hero">
+    <h1>Keep <br class="br">the <span class="the-one">one</span>.</h1>
+    <p class="line">A free Mac app for choosing photos. <b>One key keeps the best frame of a burst. One key drops them all.</b></p>
+    <div class="cta">
+      <a class="button" data-download download href="https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M6.5 10.5 12 16l5.5-5.5M5 20h14"/></svg>Download for Mac</a>
+      <span class="mono beside">Free. Apple Silicon. macOS 14 or later.</span>
     </div>
-  </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="wrap">
-        <div class="hero-top">
-          <div class="eyebrow">
-            <span class="eyebrow-dot" aria-hidden="true"></span>
-            Free and open source for Mac (MIT)
-          </div>
-          <h1>Choose photos by moment, not one by one.</h1>
-          <p class="lead">
-            Sift is a Mac app for picking photos and videos before you edit. Photos taken within 2 seconds become one moment. One key says none of these, one key keeps the best. No AI, no account, nothing leaves your Mac.
-          </p>
-          <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip">Download Sift for Mac</a>
-            <a class="btn btn-secondary" href="./tutorial.html">Read the tutorial</a>
-            <a class="btn btn-secondary" href="#install">First-open steps</a>
-          </div>
-          <p class="meta-note">
-            Apple Silicon (arm64) &middot; macOS 14 or later &middot; Ad-hoc signed, not notarized (<a href="#install">see Open Anyway steps</a>)
-          </p>
+    <div class="film" id="film" data-state="poster">
+      <video preload="none" controls muted loop playsinline tabindex="0" aria-label="Film of the app: bursts chosen with one key each. 22 seconds.">
+        <source src="film-9x16.mp4" type="video/mp4" media="(max-width: 699px)">
+        <source src="film-16x9.mp4" type="video/mp4">
+      </video>
+      <div class="poster" aria-hidden="true">
+        <div class="prints">
+          <figure class="print is-dropped" style="--i:0"><img src="img/burst-0008.webp" width="900" height="600" alt="" fetchpriority="high" decoding="async"></figure>
+          <figure class="print is-kept" style="--i:1"><img src="img/burst-0009.webp" width="900" height="600" alt="" fetchpriority="high" decoding="async"></figure>
+          <figure class="print is-dropped" style="--i:2"><img src="img/burst-0010.webp" width="900" height="600" alt="" decoding="async"></figure>
         </div>
-
-        <div class="media-stage" id="film">
-          <div class="media-frame">
-            <video controls muted playsinline preload="metadata" poster="./moment.jpg" style="display:block;width:100%;height:auto;aspect-ratio:16/9" aria-label="Silent 28 second film with on-screen text: a burst becomes one moment, Down clears it, Return keeps one photo.">
-              <source src="./sift-film.mp4" type="video/mp4">
-            </video>
-          </div>
-          <div class="media-caption">
-            <span>The real app, 28 seconds, no sound. Photos: <a href="https://commons.wikimedia.org/wiki/File:South_Swell_Surf_(6-4-13-6-5-13)_-_Bowls_(9178903979).jpg">Daniel Ramirez</a>, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, via Wikimedia Commons, scaled and cropped.</span>
-          </div>
-        </div>
+        <span class="key key--return is-down"><span class="lg">return</span><svg viewBox="0 0 24 24"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 10.5 4.5 15 9 19.5"/></svg></span>
       </div>
-    </section>
-
-    <section class="block" id="keys" aria-labelledby="keys-heading">
-      <div class="wrap">
-        <h2 id="keys-heading">Five keys do almost everything</h2>
-        <p class="section-intro">
-          Sift opens a folder in <strong>Moment</strong> view so bursts appear side by side. Holding a decision key repeats nothing, so you cannot wipe out a folder by mistake.
-        </p>
-
-        <div class="key-grid">
-          <article class="key-card">
-            <div class="key-row">
-              <kbd aria-label="Down arrow">&darr;</kbd>
-              <span class="tag tag-reject">Drop moment</span>
-            </div>
-            <div class="key-title">None of these</div>
-            <p>Rejects every undecided frame in the moment and moves to the next moment. If you already kept a frame with &uarr;, drops only the rest.</p>
-          </article>
-
-          <article class="key-card">
-            <div class="key-row">
-              <kbd>Return</kbd>
-              <span class="tag tag-pick">Keep 1</span>
-            </div>
-            <div class="key-title">Only this one</div>
-            <p>Keeps the selected frame, drops the rest of the moment, and jumps straight to the next moment.</p>
-          </article>
-
-          <article class="key-card">
-            <div class="key-row">
-              <kbd aria-label="Up arrow">&uarr;</kbd>
-              <span class="tag tag-pick">Keep, stay</span>
-            </div>
-            <div class="key-title">Keep and stay</div>
-            <p>Picks this frame and stays in the moment when you want more than one shot. In One view, picks and moves on.</p>
-          </article>
-
-          <article class="key-card">
-            <div class="key-row">
-              <kbd aria-label="Left and right arrows">&larr; &rarr;</kbd>
-              <span class="tag tag-nav">Move</span>
-            </div>
-            <div class="key-title">Step between frames</div>
-            <p>Move across frames inside the moment. Hold <kbd>Shift</kbd> with left or right arrow to jump directly between moments.</p>
-          </article>
-
-          <article class="key-card">
-            <div class="key-row">
-              <kbd>&#8984;Z</kbd>
-              <span class="tag tag-nav">Undo</span>
-            </div>
-            <div class="key-title">Undo your choices</div>
-            <p>Reverses marks, ratings, albums, and file copies or moves (up to 500 steps in a session). Press <kbd>&#8679;&#8984;Z</kbd> to redo.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" id="views" aria-labelledby="views-heading">
-      <div class="wrap">
-        <h2 id="views-heading">Three views, one screen</h2>
-        <p class="section-intro">
-          Switch between side-by-side moments, single frames, and the full shoot grid with one key.
-        </p>
-
-        <div class="view-strip">
-          <div class="mini-card">
-            <h3>Moment <kbd>C</kbd></h3>
-            <p>Default view. Shows up to four frames of a burst side by side, with a <strong>+N more</strong> button for larger bursts and linked 100% zoom across tiles.</p>
-          </div>
-          <div class="mini-card">
-            <h3>One <kbd>E</kbd></h3>
-            <p>One photo or video large on screen with a moment-divided filmstrip underneath. Videos loop inline with <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> and frame stepping.</p>
-          </div>
-          <div class="mini-card">
-            <h3>All <kbd>G</kbd></h3>
-            <p>Contact-sheet grid grouped by scene (60-second pauses) by default, with burst underlines and one-click <strong>Reject the undecided</strong> per scene.</p>
-          </div>
-        </div>
-
-        <div class="shot-grid" style="margin-top: 18px;">
-          <figure class="shot-card">
-            <img src="./all.png" width="900" height="507" alt="Sift All view showing photos grouped by scene timestamps with burst underlines and Reject the undecided buttons.">
-            <figcaption>
-              <strong>All view (G)</strong>
-              <span>Grouped by scene, day, hour, moment, stars, album, shape, or type. Resize thumbnails with <kbd>-</kbd> and <kbd>=</kbd>.</span>
-            </figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="./keys.png" width="900" height="507" alt="Sift Keys overlay listing the five core keys plus shortcuts for Decide, Look, Check, and Filter.">
-            <figcaption>
-              <strong>Built-in keys sheet (?)</strong>
-              <span>Zoom to 100% (<kbd>Space</kbd>), grids (<kbd>O</kbd>), crop previews (<kbd>R</kbd>), exposure marks (<kbd>W</kbd>), focus marks (<kbd>S</kbd>), and EXIF info (<kbd>I</kbd>).</span>
-            </figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" id="safety" aria-labelledby="safety-heading">
-      <div class="wrap">
-        <h2 id="safety-heading">Safe with your files, honest about AI</h2>
-        <div class="two-col">
-          <div class="panel">
-            <h3>Built to protect originals</h3>
-            <ul>
-              <li>Copy is the default, so picks go to a folder next to your shoot while originals stay untouched. You can switch to Move any time.</li>
-              <li>Mounted camera cards (any volume with a <code>DCIM</code> folder) run in copy-only mode so nothing on the card is moved or deleted.</li>
-              <li>RAW + JPEG/HEIC pairs, sidecars (<code>xmp</code>, <code>aae</code>, <code>thm</code>), and Live Photos travel together as one item.</li>
-              <li>Nothing is ever overwritten: name clashes get a numbered suffix, copies check byte size before renaming, and unpicking trashes only untouched copies while the original still exists.</li>
-              <li><strong>Put everything back</strong> clears all marks and returns every file, and <kbd>&#8984;Z</kbd> reverses even that.</li>
-            </ul>
-          </div>
-
-          <div class="panel">
-            <h3>Why there is no AI picking</h3>
-            <p>
-              We tested AI scoring on one real shoot of 832 photos, which Sift grouped into 274 moments. AI picking found the photo actually chosen in 17 of 41 moments, where random chance was 15.
-            </p>
-            <p>
-              So we left AI out. Instead, Sift decodes the next moments ahead of time so your eyes and five keys do the work without waiting or sending photos to a server.
-            </p>
-            <p>
-              No account, no analytics, no background uploads. Session state stays locally in <code>~/Library/Application Support/Sift</code>.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" id="install" aria-labelledby="install-heading">
-      <div class="wrap">
-        <h2 id="install-heading">Install and first open</h2>
-        <p class="section-intro">
-          <a href="https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip">Download Sift</a>, unzip it, and move <code>Sift.app</code> into <code>Applications</code>. Because Sift is free and not notarized by Apple, macOS asks you to allow it once. Steps match <a href="https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac">Apple Support</a> and <a href="https://support.apple.com/en-us/102445">Safely open apps on your Mac</a>.
-        </p>
-
-        <div class="two-col">
-          <div class="panel">
-            <span class="step-badge">macOS 15 Sequoia and later</span>
-            <h3>Allow in Privacy &amp; Security</h3>
-            <p>Control-click &gt; Open no longer bypasses Gatekeeper on macOS 15 and later.</p>
-            <ol>
-              <li>Double-click <code>Sift.app</code> once to see the macOS warning, then close the dialog.</li>
-              <li>Open <strong>Apple menu &gt; System Settings</strong>, click <strong>Privacy &amp; Security</strong> in the sidebar, and scroll down to <strong>Security</strong>.</li>
-              <li>Click <strong>Open Anyway</strong> next to the notice about Sift (shown for about an hour after trying to open it).</li>
-              <li>Confirm with <strong>Open</strong> (or <strong>Open Anyway</strong>), enter your Mac login password if prompted, and click <strong>OK</strong>.</li>
-            </ol>
-          </div>
-
-          <div class="panel">
-            <span class="step-badge step-badge-alt">macOS 14 Sonoma</span>
-            <h3>Open from Finder</h3>
-            <p>On macOS 14, Apple provides the Finder shortcut menu (or Open Anyway in Privacy &amp; Security).</p>
-            <ol>
-              <li>Find <code>Sift.app</code> in <strong>Finder</strong> (do not use Launchpad).</li>
-              <li>Control-click (or right-click) <code>Sift.app</code> and choose <strong>Open</strong> from the shortcut menu.</li>
-              <li>Click <strong>Open</strong> in the warning dialog.</li>
-              <li>After this one-time exception, double-clicking opens Sift normally.</li>
-            </ol>
-          </div>
-        </div>
-
-        <div class="code-box">
-          <div class="code-head">
-            <span>Optional Terminal command (macOS 14 and 15+, if Sift is in /Applications)</span>
-            <button class="copy-btn" type="button" id="copy-xattr" data-copy="xattr -dr com.apple.quarantine /Applications/Sift.app">Copy command</button>
-          </div>
-          <pre><code>xattr -dr com.apple.quarantine /Applications/Sift.app</code></pre>
-        </div>
-
-        <div class="limits-box">
-          <h3>Limits</h3>
-          <ul>
-            <li>Prebuilt download is Apple Silicon (<code>arm64</code>) only.</li>
-            <li>Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later. So far 1.0.1 is tested only on macOS 27, so please report it if it does not open on your Mac.</li>
-            <li>Not notarized by Apple, so macOS requires the one-time first-open steps above.</li>
-            <li>Does not open by itself when you plug in a camera card. Open Sift and mounted cards with a <code>DCIM</code> folder appear at the top of the Welcome list.</li>
-            <li>Unsupported video types (<code>avi</code>, <code>mts</code>, <code>m2ts</code>, <code>mkv</code>, <code>crm</code>, <code>braw</code>, <code>wmv</code>, <code>webm</code>) are skipped and reported by count.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="block" id="next" aria-labelledby="next-heading">
-      <div class="wrap">
-        <h2 id="next-heading">Need a walkthrough or want to share feedback?</h2>
-        <div class="two-col">
-          <div class="panel">
-            <h3>Read the full tutorial</h3>
-            <p>Walk through opening a folder, moments, all five keys, the three views, Copy vs Move, camera cards, reopening sessions, and troubleshooting.</p>
-            <p style="margin-top: 16px;">
-              <a class="btn btn-secondary" href="./tutorial.html">Open tutorial</a>
-            </p>
-          </div>
-          <div class="panel">
-            <h3>Tell us how your shoot went</h3>
-            <p>Sift is free and open source. If you hit a bug or something felt awkward on a real shoot, open a short GitHub issue.</p>
-            <p style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px;">
-              <a class="btn btn-secondary" href="https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml">Send feedback</a>
-              <a class="btn btn-secondary" href="https://github.com/dashaansinghvi/sift/issues/new?template=bug_report.yml">Report a bug</a>
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <span>Sift is open source under the <a href="https://github.com/dashaansinghvi/sift/blob/main/LICENSE">MIT License</a>. No trackers or cookies.</span>
-      <div class="footer-links">
-        <a href="https://github.com/dashaansinghvi/sift/releases/latest">Releases</a>
-        <a href="./tutorial.html">Tutorial</a>
-        <a href="https://github.com/dashaansinghvi/sift/issues/new/choose">Issues</a>
-        <a href="https://github.com/dashaansinghvi/sift">Source code</a>
-      </div>
+      <button class="chip play" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button>
+      <button class="chip snd" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="waves" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.5a8 8 0 0 1 0 11"/></svg><span>Sound on</span></button>
     </div>
-  </footer>
+  </section>
 
-  <script>
-    (function () {
-      var root = document.documentElement;
-      var btn = document.getElementById("theme-toggle");
-      var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  <!-- 2a. full width -->
+  <section class="wrap feature feature-a">
+    <h2>A burst is one moment.</h2>
+    <p class="lead">Photos taken within two seconds are shown together, so you decide once.</p>
+    <figure class="screen">
+      <picture>
+        <source media="(max-width: 699px)" srcset="img/moment-phone-780.webp 780w, img/moment-phone-1536.webp 1536w" sizes="calc(100vw - 40px)" width="1536" height="1440">
+        <img src="img/moment-1296.webp" srcset="img/moment-1296.webp 1296w, img/moment-2592.webp 2560w" sizes="(min-width: 1464px) 1320px, calc(100vw - 10vw)" width="1296" height="729" loading="lazy" decoding="async" alt="The app showing three photos of one burst side by side: a surfer under the lip of a green wave. A strip along the bottom groups the shoot into moments.">
+      </picture>
+    </figure>
+  </section>
 
-      function currentTheme() {
-        var explicit = root.getAttribute("data-theme");
-        if (explicit === "dark" || explicit === "light") return explicit;
-        return mq && mq.matches ? "dark" : "light";
-      }
+  <!-- 2b. split: the two keys, driven by the visitor -->
+  <section class="feature feature-b" id="keys" data-shows="kept">
+    <div class="wrap">
+      <div class="words">
+        <h2>Two keys do the work.</h2>
+        <p class="lead">Down drops the whole burst. Return keeps the frame you are on and drops the rest.</p>
+        <div class="keys">
+          <button class="keybtn" type="button" data-key="down" aria-pressed="false"><span class="key key--down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5.5 12.5 12 19l6.5-6.5"/></svg></span><span><span class="sr">Down key: </span>None of these</span></button>
+          <button class="keybtn" type="button" data-key="return" aria-pressed="true"><span class="key key--return"><span class="lg" aria-hidden="true">return</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v7a3 3 0 0 1-3 3H5M9 10.5 4.5 15 9 19.5"/></svg></span><span><span class="sr">Return key: </span>Only this one</span></button>
+        </div>
+        <p class="sr" role="status" aria-live="polite" id="keys-say"></p>
+      </div>
+      <figure class="screen shots">
+        <img class="shot-dropped" src="img/dropped-1280.webp" srcset="img/dropped-1280.webp 1280w, img/dropped-2560.webp 2560w" sizes="(min-width: 900px) 1100px, 135vw" width="1280" height="720" loading="lazy" decoding="async" alt="The app right after Down: the next burst is on screen and the status line reads Dropped 3.">
+        <img class="shot-kept" src="img/kept-1280.webp" srcset="img/kept-1280.webp 1280w, img/kept-2560.webp 2560w" sizes="(min-width: 900px) 1100px, 135vw" width="1280" height="720" loading="lazy" decoding="async" alt="The app right after Return: the next burst is on screen and the status line reads Kept 1, dropped 2.">
+      </figure>
+    </div>
+  </section>
 
-      function syncButton() {
-        if (!btn) return;
-        var mode = currentTheme();
-        var next = mode === "dark" ? "light" : "dark";
-        btn.textContent = next === "light" ? "Light mode" : "Dark mode";
-        btn.setAttribute("aria-label", "Switch to " + next + " mode");
-        btn.setAttribute("aria-pressed", mode === "dark" ? "true" : "false");
-      }
+  <!-- 2c. centred -->
+  <section class="wrap feature feature-c">
+    <figure class="screen">
+      <img src="img/done-760.webp" srcset="img/done-760.webp 760w, img/done-1520.webp 1520w" sizes="(min-width: 840px) 760px, calc(100vw - 40px)" width="760" height="485" loading="lazy" decoding="async" alt="The app's All done panel: 2 picks in the folder Honolulu Surf picks. Copies sent. Originals stayed in place.">
+    </figure>
+    <h2>Originals stay where they are.</h2>
+    <p class="lead">By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac.</p>
+  </section>
 
-      if (btn) {
-        syncButton();
-        btn.addEventListener("click", function () {
-          var next = currentTheme() === "dark" ? "light" : "dark";
-          root.setAttribute("data-theme", next);
-          syncButton();
-        });
-        if (mq && mq.addEventListener) {
-          mq.addEventListener("change", syncButton);
-        }
-      }
+  <!-- 3. open it the first time -->
+  <section class="wrap open" id="open">
+    <div class="open-head">
+      <div>
+        <h2>Open it the first time.</h2>
+        <p class="lead">Apple has not notarized this app, so macOS asks you once.</p>
+      </div>
+      <a class="button" data-download download href="https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M6.5 10.5 12 16l5.5-5.5M5 20h14"/></svg>Download for Mac</a>
+    </div>
+    <ol class="steps">
+      <li class="step">
+        <figure>
+          <div class="diagram" role="img" aria-label="Diagram of the macOS warning. The button to press is Done.">
+            <span class="mono n" aria-hidden="true">1</span>
+            <span class="says" aria-hidden="true">Apple could not verify … is free of malware.</span>
+            <span class="press" aria-hidden="true">Done</span>
+          </div>
+          <figcaption class="mono cap">diagram</figcaption>
+        </figure>
+        <p>Drag the app into Applications and open it. macOS blocks it. Click Done.</p>
+      </li>
+      <li class="step">
+        <figure>
+          <div class="diagram" role="img" aria-label="Diagram of the Security part of System Settings. The button to press is Open Anyway.">
+            <span class="mono n" aria-hidden="true">2</span>
+            <span class="says" aria-hidden="true">… was blocked to protect your Mac.</span>
+            <span class="press" aria-hidden="true">Open Anyway</span>
+          </div>
+          <figcaption class="mono cap">diagram</figcaption>
+        </figure>
+        <p>Open System Settings, then Privacy &amp; Security. Scroll to Security and click Open Anyway.</p>
+      </li>
+      <li class="step">
+        <figure>
+          <div class="diagram" role="img" aria-label="Diagram of the password prompt. The button to press is OK.">
+            <span class="mono n" aria-hidden="true">3</span>
+            <span class="says" aria-hidden="true">Enter your password to allow this.</span>
+            <span class="field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="press" aria-hidden="true">OK</span>
+          </div>
+          <figcaption class="mono cap">diagram</figcaption>
+        </figure>
+        <p>Confirm with your password. From now on it opens like any app.</p>
+      </li>
+    </ol>
+    <div class="folds">
+      <details class="fold">
+        <summary>On macOS 14</summary>
+        <p>Control-click the app in Finder, choose Open, then click Open.</p>
+      </details>
+      <details class="fold">
+        <summary>With Terminal</summary>
+        <p>If the app is in Applications:</p>
+        <div class="cmd"><code id="cmd" data-tpl="xattr -dr com.apple.quarantine /Applications/{name}.app">xattr -dr com.apple.quarantine /Applications/Sift.app</code><button class="chip" type="button" data-copy="cmd" hidden>Copy</button></div>
+      </details>
+    </div>
+  </section>
 
-      var copyBtn = document.getElementById("copy-xattr");
-      if (copyBtn && navigator.clipboard) {
-        copyBtn.addEventListener("click", function () {
-          var text = copyBtn.getAttribute("data-copy");
-          navigator.clipboard.writeText(text).then(function () {
-            copyBtn.textContent = "Copied";
-            setTimeout(function () { copyBtn.textContent = "Copy command"; }, 1800);
-          }).catch(function () {});
-        });
-      }
-    })();
-  </script>
+  <!-- 4. what it does not do -->
+  <section class="limits">
+    <div class="wrap">
+      <h3>What it does not do.</h3>
+      <p>No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. Apple Silicon only. Tested so far on macOS 27.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap foot">
+  <span>Free and open source. <a data-repo="/blob/main/LICENSE" href="https://github.com/dashaansinghvi/sift/blob/main/LICENSE">MIT</a>.</span>
+  <nav aria-label="Links">
+    <a data-repo href="https://github.com/dashaansinghvi/sift">GitHub</a>
+    <a data-repo="/issues/new?template=feedback.yml" href="https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml">Feedback</a>
+    <span title="Photos by Daniel Ramirez, &quot;South Swell Surf&quot;, CC BY 2.0, via Wikimedia Commons. Scaled and cropped."><a href="https://commons.wikimedia.org/wiki/File:South_Swell_Surf_(6-4-13-6-5-13)_-_Bowls_(9178903979).jpg">Photos: Daniel Ramirez</a>, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a></span>
+  </nav>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- the name and the links: written here once ----
+  const NAME = "Sift";
+  const REPO = "https://github.com/dashaansinghvi/sift";
+  const DOWNLOAD = REPO + "/releases/latest/download/Sift.zip";
+  const FILM = { wide: "film-16x9.mp4", tall: "film-9x16.mp4" };
+
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+
+  // the name: nav lockup, title and meta tags, the app's file name in the Terminal fold
+  $$("[data-name]").forEach((el) => { el.textContent = NAME; });
+  $$("[data-tpl]").forEach((el) => {
+    const text = el.getAttribute("data-tpl").replace("{name}", NAME);
+    if (el.tagName === "META") el.setAttribute("content", text); else el.textContent = text;
+  });
+  $$("[data-download]").forEach((a) => { a.href = DOWNLOAD; });
+  $$("[data-repo]").forEach((a) => { a.href = REPO + a.getAttribute("data-repo"); });
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // ---- the film ----
+  const film = $("#film"), video = $("video", film), snd = $(".snd", film), play = $(".play", film);
+  const sndLabel = $("span", snd), tall = matchMedia("(max-width: 699px)");
+  let sound = false, wanted = false;
+
+  video.controls = false;
+  function source() {
+    const src = tall.matches ? FILM.tall : FILM.wide;
+    if (video.getAttribute("src") !== src) { video.src = src; video.load(); }
+  }
+  function show(state) { film.dataset.state = state; }
+  function start() {
+    wanted = true;
+    const p = video.play();
+    if (p) p.catch(function () { if (film.dataset.state !== "none") { wanted = false; play.hidden = false; } });
+  }
+  function setSound(on) {
+    sound = on;
+    video.muted = !on;
+    video.loop = !on && !still.matches;
+    if (on) video.currentTime = 0;
+    snd.setAttribute("aria-pressed", String(on));
+    sndLabel.textContent = on ? "Sound off" : "Sound on";
+    start();
+  }
+  video.addEventListener("playing", function () { show("playing"); play.hidden = true; snd.hidden = false; });
+  video.addEventListener("error", function () { show("none"); snd.hidden = true; play.hidden = true; });
+  video.addEventListener("ended", function () {
+    if (sound) { setSound(false); if (!still.matches) return; }
+    video.pause(); show("poster"); wanted = false; play.hidden = false;
+  });
+  snd.addEventListener("click", function () { setSound(!sound); });
+  play.addEventListener("click", function () { play.hidden = true; start(); });
+  film.addEventListener("keydown", function (e) {
+    if (e.code !== "Space" || e.target !== video || snd.hidden) return;
+    e.preventDefault(); setSound(!sound);
+  });
+  tall.addEventListener("change", function () {
+    const on = wanted; if (sound) setSound(false);
+    source(); if (on) start();
+  });
+  // off screen: stop, and never leave sound running behind the visitor
+  new IntersectionObserver(function (entries) {
+    const seen = entries[0].isIntersecting;
+    if (!seen) { if (sound) setSound(false); video.pause(); }
+    else if (wanted && video.paused) start();
+  }).observe(film);
+
+  video.muted = true; video.loop = !still.matches; video.preload = "auto";
+  source();
+  if (still.matches) play.hidden = false; else start();
+
+  // ---- the two keys ----
+  const demo = $("#keys"), say = $("#keys-say"), keys = $$("[data-key]", demo);
+  const result = { down: ["dropped", "Dropped 3"], return: ["kept", "Kept 1, dropped 2"] };
+  let near = false;
+  function cap(which) { return $(".key", keys.find((b) => b.dataset.key === which)); }
+  function choose(which) {
+    demo.dataset.shows = result[which][0];
+    keys.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === which)));
+    say.textContent = "The picture now shows: " + result[which][1];
+  }
+  function tap(which) {
+    const k = cap(which);
+    k.classList.add("is-down"); choose(which);
+    setTimeout(function () { k.classList.remove("is-down"); }, 180);
+  }
+  keys.forEach(function (b) { b.addEventListener("click", function () { tap(b.dataset.key); }); });
+  new IntersectionObserver(function (entries) { near = entries[0].isIntersecting; }, { threshold: 0.35 }).observe(demo);
+  function which(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return null;
+    const inside = demo.contains(e.target), free = e.target === document.body || e.target === document.documentElement;
+    if (!near || !(inside || free)) return null;
+    return e.key === "ArrowDown" ? "down" : e.key === "Enter" ? "return" : null;
+  }
+  // the real keys: the cap stays down for as long as the visitor holds the key. Down still scrolls the page.
+  document.addEventListener("keydown", function (e) {
+    const w = which(e); if (!w) return;
+    if (w === "return") e.preventDefault();
+    if (e.repeat) return;
+    cap(w).classList.add("is-down"); choose(w);
+  });
+  document.addEventListener("keyup", function (e) {
+    if (e.key === "ArrowDown") cap("down").classList.remove("is-down");
+    if (e.key === "Enter") cap("return").classList.remove("is-down");
+  });
+
+  // ---- copy the command ----
+  $$("[data-copy]").forEach(function (b) {
+    if (!navigator.clipboard) return;
+    b.hidden = false;
+    b.addEventListener("click", function () {
+      navigator.clipboard.writeText($("#" + b.dataset.copy).textContent).then(function () {
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy"; }, 1600);
+      }, function () {});
+    });
+  });
+})();
+</script>
 </body>
 </html>
