@@ -210,6 +210,8 @@
     .print img { aspect-ratio: 1 / 2; object-position: var(--x, 50%) 50%; }
     .poster::before { width: 170cqw; height: 170cqw; top: 46%; }
     .poster .key { --k: 15cqw; top: 121cqw; }
+    /* small screens: the 22 corner would cut into the app's own status line, so app screens use the 12 corner */
+    .screen { border-radius: var(--r-control); }
     .feature-a .screen { margin-top: 28px; }
     .keys { flex-direction: column; margin-top: 28px; }
     .feature-c h2 { margin-top: 32px; }
@@ -339,7 +341,7 @@
           </div>
           <figcaption class="mono cap">diagram</figcaption>
         </figure>
-        <p>Open System Settings, then Privacy &amp; Security. Scroll to Security and click Open Anyway.</p>
+        <p>Open System Settings, then Privacy&nbsp;&amp;&nbsp;Security. Scroll to Security and click Open Anyway.</p>
       </li>
       <li class="step">
         <figure>
