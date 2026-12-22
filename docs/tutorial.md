@@ -33,7 +33,7 @@ If `Sift.app` is in `/Applications`:
 xattr -dr com.apple.quarantine /Applications/Sift.app
 ```
 
-> The prebuilt zip is for Apple Silicon Macs (`arm64`). Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later.
+> The prebuilt zip is for Apple Silicon Macs (`arm64`). Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later. So far 1.0.1 is tested only on macOS 27, so please report it if it does not open on your Mac.
 
 ## 2. Open a folder
 
@@ -76,7 +76,7 @@ Sift starts in **Moment** view so bursts show up side by side. Five keys do almo
 | --- | --- | --- |
 | `↓` (Down) | **None of these:** rejects every undecided frame in this moment and jumps to the next moment. If you already kept a frame with `↑`, leaves your picks alone and drops only the rest ("Drop the rest"). On a 1-photo moment, rejects it (or moves on if already kept). | Rejects the current photo and moves to the next photo. |
 | `Return` | **Only this one:** picks the current frame, rejects the rest of this moment, and jumps to the next moment. On a 1-photo moment, keeps it and moves on. When viewing the Picked filter, moves on without changing marks. | Keeps this photo, rejects the rest of its moment, and jumps to the next moment. |
-| `↑` (Up) | **Keep, stay:** picks the current frame and stays in the moment (focusing the next undecided frame if one is left, else moving to the next moment). Never unpicks an already-picked shot. | Picks the current photo and moves to the next photo. |
+| `↑` (Up) | **Keep, stay:** picks the current frame and stays in the moment (focusing the next undecided frame if one is left). Never unpicks an already-picked shot. | Picks the current photo and moves to the next photo. |
 | `←` `→` | Steps across frames in the moment and moves to the previous or next moment at the edges. `Shift + ← / →` jumps straight between moments. | Moves to the previous or next photo (`Shift + ← / →` jumps by moment). |
 | `⌘Z` | Undoes the last decision (up to 500 steps in a session), putting marks, stars, albums, selection, and files back. `⇧⌘Z` redoes. | Same. |
 
