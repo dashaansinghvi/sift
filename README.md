@@ -6,7 +6,7 @@ A free Mac app for choosing photos. One key keeps the best frame of a burst. One
 
 [Download for Mac](https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip). Free. Apple Silicon. macOS 14 or later.
 
-[![The app showing three photos of one burst side by side](docs/img/moment-1296.webp)](https://dashaansinghvi.github.io/sift/)
+[![The app showing three photos of one burst side by side](docs/img/moment-1280.webp)](https://dashaansinghvi.github.io/sift/)
 
 ## A burst is one moment.
 
