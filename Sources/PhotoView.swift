@@ -71,6 +71,7 @@ final class PhotoNSView: NSView {
             let pixelAligned = CGPoint(x: (origin.x * backingScale).rounded() / backingScale,
                                        y: (origin.y * backingScale).rounded() / backingScale)
             pic.frame = CGRect(origin: mode == .pixels ? pixelAligned : origin, size: size)
+            pic.cornerRadius = mode == .fit ? Theme.corner : 0; pic.masksToBounds = mode == .fit
             pic.magnificationFilter = mode == .pixels || size.width > fit.width * 3 ? .nearest : .linear
             fx.frame = pic.frame; guide.frame = bounds
             guide.draw(imageSize.width > 0 ? pic.frame : .zero, tools?.guide ?? .none, tools?.crop ?? .none, tools?.flip ?? 0)
@@ -177,7 +178,7 @@ struct Thumb: View {
     @StateObject private var m = ThumbModel()
     var body: some View {
         ZStack {
-            (whole ? Theme.surface : Theme.surfaceRaised)
+            Theme.raised
             if let i = m.image { Image(decorative: i, scale: 2).resizable().interpolation(.medium).aspectRatio(contentMode: whole ? .fit : .fill) }
         }.onAppear { m.load(item) }
     }

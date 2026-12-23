@@ -1,86 +1,32 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct Key: View {
-    let t: String
-    var active = false
-    var large = false
-    init(_ t: String, active: Bool = false, large: Bool = false) {
-        self.t = t; self.active = active; self.large = large
-    }
-    var body: some View {
-        Text(t).font(large ? .system(size: 15, weight: .medium) : Theme.caption)
-            .foregroundStyle(active ? Theme.textPrimary : Theme.textSecondary)
-            .padding(.horizontal, 4).frame(minWidth: 18, minHeight: large ? 28 : 18)
-            .background(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.hairline))
-    }
-}
-struct Quiet: ButtonStyle {
-    var on = false, tint = Theme.textPrimary, big = false
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(big ? Theme.bodyStrong : Theme.body).foregroundStyle(on ? Theme.ink : tint)
-            .padding(.horizontal, big ? 16 : 8).frame(height: big ? 36 : 28)
-            .background(RoundedRectangle(cornerRadius: 7).fill(on ? tint : c.isPressed ? Theme.surfaceHover : Theme.surfaceRaised))
-            .contentShape(Rectangle())
-    }
-}
-
-struct ActionLabel: View {
-    let text: String
-    let key: String
-    var flash = false
-    var body: some View {
-        HStack(spacing: 4) { Text(text); Key(key, active: flash) }.fixedSize(horizontal: true, vertical: false)
-    }
-}
-
-struct TransferBar: View {
-    let fraction: Double
-    let tint: Color
-    var body: some View {
-        GeometryReader { g in
-            Capsule().fill(Theme.hairline).overlay(alignment: .leading) {
-                Capsule().fill(tint).frame(width: g.size.width * min(1, max(fraction, 0)))
-            }
-        }.frame(height: 4)
-    }
-}
-
 // MARK: root
 
 struct Root: View {
     @EnvironmentObject var s: Store
     var body: some View {
         ZStack {
-            Theme.canvas.ignoresSafeArea()
+            Theme.bg.ignoresSafeArea()
             switch s.stage {
             case .welcome: Welcome(dropping: s.dropping)
             case .scanning: if s.scanVisible { Scanning() }
             case .setup: Setup()
             case .cull: Cull()
             }
-            if let t = s.toast, s.guideStep == nil || t.bad {
-                VStack {
-                    Spacer()
-                    HStack(spacing: 8) {
-                        if t.bad { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn) }
-                        Text(t.text).lineLimit(2)
-                        if t.reveal { Button("Show") { s.revealDest() }.buttonStyle(Quiet()) }
-                    }.font(Theme.body).padding(.horizontal, 16).padding(.vertical, 8)
-                        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 10))
-                        .shadow(color: Theme.shadow, radius: 12, y: 4)
-                        .padding(.bottom, s.stage == .cull ? (s.barsOn && s.view != .grid ? 128 : 40) : 40)
-                }.transition(.opacity)
+            // While choosing, a notice has its own slot on the status line. The finish panel covers that line.
+            if let t = s.toast, s.stage != .cull || s.finished && s.guideStep == nil, !s.showHelp {
+                NoticePill(toast: t).transition(.opacity)
             }
             if s.dropping {
-                Rectangle().strokeBorder(Theme.focus, lineWidth: 2).ignoresSafeArea().allowsHitTesting(false)
+                Rectangle().strokeBorder(Theme.pick, lineWidth: 2).ignoresSafeArea().allowsHitTesting(false)
                     .transition(.opacity)
             }
             if s.stage != .cull, s.showHelp { Help() }
         }
-        .animation(Theme.fade(0.16), value: s.toast?.id)
-        .animation(Theme.fade(0.12), value: s.dropping)
-        .foregroundStyle(Theme.textPrimary).monospacedDigit().preferredColorScheme(.dark)
+        .animation(Theme.fade(Theme.fast), value: s.toast?.id)
+        .animation(Theme.fade(Theme.barsIn), value: s.dropping)
+        .foregroundStyle(Theme.text).type(Theme.body).preferredColorScheme(.dark)
         .frame(minWidth: 1180, minHeight: 600)
         .onDrop(of: [.fileURL], isTargeted: $s.dropping) { p in
             guard let provider = p.first else { return false }
@@ -97,16 +43,17 @@ struct Scanning: View {
     @EnvironmentObject var s: Store
     var body: some View {
         VStack(spacing: 12) {
-            Text(s.sourceName).font(Theme.title)
+            Text(s.sourceName).type(Theme.title).lineLimit(1).truncationMode(.middle)
             if s.scanTotal > 0 {
-                TransferBar(fraction: Double(s.scanDone) / Double(s.scanTotal), tint: Theme.textPrimary)
-                Text("Reading \(s.scanDone) of \(s.scanTotal)").font(Theme.meta).foregroundStyle(Theme.textSecondary)
+                TransferBar(fraction: Double(s.scanDone) / Double(s.scanTotal), tint: Theme.text,
+                            word: "Reading", value: "\(s.scanDone) of \(s.scanTotal)")
+                Text("Reading \(s.scanDone) of \(s.scanTotal)").type(Theme.mono).foregroundStyle(Theme.text2)
             } else {
-                ProgressView().progressViewStyle(.linear).controlSize(.small)
-                Text("Looking for photos…").font(Theme.meta).foregroundStyle(Theme.textSecondary)
+                SearchBar()
+                Text("Looking for photos…").type(Theme.small).foregroundStyle(Theme.text2)
             }
-            Button { s.closeSession() } label: { ActionLabel(text: "Cancel", key: "Esc") }.buttonStyle(Quiet())
-        }.frame(width: 320)
+            KeyButton("Cancel", "Esc") { s.closeSession() }
+        }.frame(width: 280)
     }
 }
 
@@ -114,62 +61,85 @@ struct Welcome: View {
     @EnvironmentObject var s: Store
     var dropping = false
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 0)
-            VStack(spacing: 8) {
-                Text("Sift").font(Theme.display)
-                Text(dropping ? "Let go to open" : "Drop a folder or a card here")
-                    .font(Theme.meta).foregroundStyle(Theme.textSecondary)
+        GeometryReader { g in
+            VStack(spacing: 24) {
+                BrandMark()
+                VStack(spacing: 16) {
+                    headline
+                    Text(dropping ? "Let go to open." : "Drop a folder or a camera card here.")
+                        .type(Theme.body).foregroundStyle(Theme.text2)
+                }
+                KeyButton("Open folder", "⌘O", .main) { s.chooseFolder() }
+                if s.problem == .unreadable, s.dismissedProblem != .unreadable { unreadable }
+                else if !s.cards.isEmpty || !s.recents.isEmpty { list }
+            }.frame(width: 440).padding(.bottom, 24)
+                .frame(maxHeight: g.size.height * 0.74, alignment: .top)
+                .padding(.top, g.size.height * 0.26)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+    private var headline: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text("Keep the ")
+            Text("one").overlay(alignment: Alignment(horizontal: .center, vertical: .firstTextBaseline)) {
+                PickBar(height: 3).padding(.trailing, 1.4).alignmentGuide(.firstTextBaseline) { $0[.top] - 4 }
             }
-            Button { s.chooseFolder() } label: { ActionLabel(text: "Open folder", key: "⌘O") }
-                .buttonStyle(Quiet(on: true, big: true))
-            if s.problem == .unreadable, s.dismissedProblem != .unreadable { ProblemBanner(problem: .unreadable) }
-            ScrollView {
-                VStack(spacing: 4) {
-                    ForEach(Array(s.cards.enumerated()), id: \.element.path) { n, volume in
-                        Button { s.openCard(volume) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "sdcard")
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(Store.volumeName(volume)).font(Theme.bodyStrong)
-                                    Text("Camera card · copy only").font(Theme.meta).foregroundStyle(Theme.textSecondary)
-                                }
-                                Spacer()
-                                if n == s.welcomeSelection { ActionLabel(text: "Open", key: "⏎") }
-                            }.padding(.horizontal, 12).frame(height: 44)
-                        }.buttonStyle(Row(selected: n == s.welcomeSelection))
-                    }
-                    ForEach(Array(s.welcomeRecents.enumerated()), id: \.element.id) { n, r in
-                        let selected = n + s.cards.count == s.welcomeSelection
-                        Button { s.open(URL(fileURLWithPath: r.path)) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "folder").foregroundStyle(Theme.textSecondary)
-                                Text((r.path as NSString).lastPathComponent).font(Theme.bodyStrong).lineLimit(1)
-                                Spacer()
-                                TransferBar(fraction: Double(r.seen) / Double(max(r.total, 1)), tint: Theme.pick)
-                                    .frame(width: 64)
-                                Text(r.seen >= r.total ? "Done · \(r.picked) picked" : "\(r.total - r.seen) left · \(r.picked) picked")
-                                    .font(Theme.meta).foregroundStyle(Theme.textSecondary)
-                                if selected { Key("⏎") }
-                            }.padding(.horizontal, 12).frame(height: 44)
-                        }.buttonStyle(Row(selected: selected)).contextMenu {
-                            if r.seen > 0 { Button("Put everything back") { s.open(URL(fileURLWithPath: r.path)) { s.putBack() } } }
-                            Button("Remove from this list") { s.forget(r) }
-                        }
+            Text(".")
+        }.type(Theme.display).accessibilityElement(children: .combine).accessibilityLabel("Keep the one.")
+    }
+    private var list: some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                ForEach(Array(s.cards.enumerated()), id: \.element.path) { n, volume in
+                    row(n, "sdcard", Store.volumeName(volume)) { s.openCard(volume) } end: {
+                        Text("Camera card · copy only").type(Theme.small).foregroundStyle(Theme.text2).fixedSize()
                     }
                 }
-            }.frame(maxHeight: CGFloat(min(8, s.recents.count) + s.cards.count) * 48)
-            Spacer(minLength: 0)
-            Spacer(minLength: 0)
-        }.frame(width: 480).frame(maxWidth: .infinity, maxHeight: .infinity)
+                ForEach(Array(s.welcomeRecents.enumerated()), id: \.element.id) { n, r in
+                    let done = r.seen >= r.total
+                    row(n + s.cards.count, "folder", (r.path as NSString).lastPathComponent) { s.open(URL(fileURLWithPath: r.path)) } end: {
+                        TransferBar(fraction: Double(r.seen) / Double(max(r.total, 1))).frame(width: 48)
+                        Text(done ? "\(r.picked) kept" : "\(r.total - r.seen) left").type(Theme.mono)
+                            .foregroundStyle(done ? Theme.pick : Theme.text2).fixedSize()
+                    }.contextMenu {
+                        if r.seen > 0 { Button("Put everything back") { s.open(URL(fileURLWithPath: r.path)) { s.putBack() } } }
+                        Button("Remove from this list") { s.forget(r) }
+                    }
+                }
+            }
+        }.frame(maxHeight: CGFloat(min(8, s.recents.count + s.cards.count)) * 48 - 4)
     }
-}
-struct Row: ButtonStyle {
-    var selected = false
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.contentShape(Rectangle()).background(
-            selected || c.isPressed ? Theme.surfaceHover : Theme.surface,
-            in: RoundedRectangle(cornerRadius: 7))
+    private func row<V: View>(_ n: Int, _ icon: String, _ name: String, open: @escaping () -> Void, @ViewBuilder end: () -> V) -> some View {
+        let on = n == s.welcomeSelection
+        return Button(action: open) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(Theme.Icon.row).foregroundStyle(Theme.text2).frame(width: 20)
+                Text(name).type(Theme.label).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+                end()
+                if on { Key("⏎").accessibilityHidden(true) }
+            }.padding(.horizontal, 12).frame(height: 44)
+                .background(on ? Theme.raised : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerControl))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            // The pointer moves the same highlight as ↑ and ↓, so ⏎ always opens the row that shows it.
+            .onHover { if $0 { s.welcomeSelection = n } }
+    }
+    private var unreadable: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                WarnIcon()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Problem.unreadable.text(destination: s.dest, count: 0)).type(Theme.label)
+                    Text("Turn on Full Disk Access, then open it again.").type(Theme.small).foregroundStyle(Theme.text2)
+                }
+            }
+            HStack(spacing: 8) {
+                Button(Problem.unreadable.action) { s.resolve(.unreadable) }.buttonStyle(Act.panelPlain)
+                Button("Dismiss") { s.dismissedProblem = .unreadable }.buttonStyle(Act.panelGhost)
+            }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerControl))
     }
 }
 
@@ -180,183 +150,136 @@ struct Setup: View {
     @FocusState private var editingShoot: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(s.sourceName).font(Theme.display)
-                Text(summary).font(Theme.body).foregroundStyle(Theme.textSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(s.sourceName).type(Theme.title).lineLimit(1).truncationMode(.middle)
+                Text(summary).type(Theme.mono).foregroundStyle(Theme.text2)
             }
-            if s.cardRemoved { ProblemBanner(cardRemoved: true) }
+            if s.cardRemoved { ProblemBanner(cardRemoved: true).padding(.horizontal, -12) }
             if s.onCameraCard {
-                HStack(spacing: 8) {
-                    Text("Shoot name").font(Theme.bodyStrong)
+                HStack(spacing: 12) {
+                    RowLabel("Shoot name")
                     TextField("Shoot name", text: Binding(get: { s.shootName }, set: s.renameShoot))
-                        .labelsHidden().focused($editingShoot)
+                        .textFieldStyle(.plain).labelsHidden().focused($editingShoot)
                         .onAppear { editingShoot = true }
                         .onSubmit { if !s.cardRemoved { s.start() } }
                         .onExitCommand { s.closeSession() }
-                        .font(Theme.body).disabled(s.cardRemoved)
+                        .type(Theme.label).disabled(s.cardRemoved)
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cornerControl))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.cornerControl)
+                            .strokeBorder(editingShoot ? Theme.focus : Theme.lineStrong, lineWidth: editingShoot ? 2 : 1).allowsHitTesting(false))
                 }
             }
             SendOptions(setup: true)
-            HStack(spacing: 12) {
-                Button { s.start() } label: { ActionLabel(text: "Start", key: "⏎") }
-                    .buttonStyle(Quiet(on: true, big: true)).disabled(s.cardRemoved)
-                Button { s.closeSession() } label: { ActionLabel(text: "Back", key: "Esc") }.buttonStyle(Quiet())
+            HStack(spacing: 8) {
+                KeyButton("Start", "⏎", .main) { s.start() }.disabled(s.cardRemoved)
+                KeyButton("Back", "Esc") { s.closeSession() }
             }
-        }.padding(32).frame(width: 620, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+        }.panel(width: 560)
     }
     var summary: String {
         let p = s.items.filter { $0.kind == .photo }.count, v = s.items.count - p
         var t: [String] = []
         if p > 0 { t.append(Fmt.plural(p, "photo")) }; if v > 0 { t.append(Fmt.plural(v, "video")) }
         let d = s.items.map(\.meta.date)
-        if let a = d.min(), let b = d.max() {
-            t.append(Fmt.day.string(from: a) == Fmt.day.string(from: b) ? Fmt.dayShort.string(from: a) : "\(Fmt.dayShort.string(from: a)) to \(Fmt.dayShort.string(from: b))")
-        }
-        return t.joined(separator: ", ") + ". " + Fmt.plural(s.momentTotal, "moment") + " to go through."
+        if let a = d.min(), let b = d.max() { t.append(Fmt.span(a, b)) }
+        t.append(Fmt.plural(s.momentTotal, "moment"))
+        return t.joined(separator: " · ")
     }
 }
+extension Fmt {
+    /// "4 Jun", "4 to 5 Jun" or "30 May to 2 Jun".
+    static func span(_ a: Date, _ b: Date) -> String {
+        if day.string(from: a) == day.string(from: b) { return dayShort.string(from: a) }
+        let c = Calendar.current, same = c.isDate(a, equalTo: b, toGranularity: .month)
+        return (same ? "\(c.component(.day, from: a))" : dayShort.string(from: a)) + " to " + dayShort.string(from: b)
+    }
+}
+struct RowLabel: View {
+    let t: String
+    init(_ t: String) { self.t = t }
+    var body: some View { Text(t).type(Theme.label).foregroundStyle(Theme.text2).lineLimit(1).frame(width: 104, alignment: .leading) }
+}
 
+/// Where picks go and how. The same rows in setup and in the picks popover.
 struct SendOptions: View {
     @EnvironmentObject var s: Store
     var setup = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Text("Picks folder").font(Theme.bodyStrong)
-                Text(s.destinationPath).lineLimit(1).truncationMode(.middle).help(s.destinationPath)
-                Spacer(minLength: 8)
-                Button("Change…") { if let u = s.chooseDest() { s.changeSending(dest: u) } }.buttonStyle(Quiet())
+        VStack(alignment: .leading, spacing: setup ? 24 : 16) {
+            HStack(spacing: 12) {
+                RowLabel("Picks folder")
+                Text(s.destinationPath).type(Theme.mono).lineLimit(1).truncationMode(.middle).help(s.destinationPath)
+                Spacer(minLength: 0)
+                Button("Change…") { if let u = s.chooseDest() { s.changeSending(dest: u) } }.buttonStyle(Act.panelGhost).padding(.trailing, -12)
             }
             if s.copyOnly {
-                Label(s.modeDescription, systemImage: s.onCameraCard ? "sdcard" : "lock")
-                    .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: 8) {
+                    Image(systemName: s.onCameraCard ? "sdcard" : "lock").font(Theme.Icon.row).accessibilityHidden(true)
+                    Text(s.modeDescription).type(Theme.body)
+                }.foregroundStyle(Theme.text2)
             } else {
-                HStack(alignment: .top, spacing: 12) {
-                    Button("Copy") { s.changeSending(mode: .copy) }.buttonStyle(Quiet(on: s.mode == .copy))
-                    Button("Move") { s.changeSending(mode: .move) }.buttonStyle(Quiet(on: s.mode == .move))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(s.modeDescription).fixedSize(horizontal: false, vertical: true)
-                        Text(example).font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                HStack(spacing: 12) {
+                    Segmented(options: [.init(value: SendMode.copy, word: "Copy"), .init(value: .move, word: "Move")],
+                              chosen: s.mode) { s.changeSending(mode: $0) }
+                    sentence(s.modeDescription)
                 }
                 HStack(spacing: 12) {
-                    Button("Leave rejects") { s.changeSending(moveRejects: false) }.buttonStyle(Quiet(on: !s.moveRejects))
-                    Button("Move rejects") { s.changeSending(moveRejects: true) }.buttonStyle(Quiet(on: s.moveRejects))
-                    Text(s.moveRejects ? "Rejected photos move to ‘\(s.rejectsFolder.lastPathComponent)’." : "Rejected photos stay where they are.")
-                        .fixedSize(horizontal: false, vertical: true)
+                    RowLabel("Dropped photos")
+                    Segmented(options: [.init(value: false, word: "Leave"), .init(value: true, word: "Move")],
+                              chosen: s.moveRejects) { s.changeSending(moveRejects: $0) }
+                    sentence(s.moveRejects ? "Dropped photos move to ‘\(s.rejectsFolder.lastPathComponent)’." : "Dropped photos stay where they are.")
                 }
             }
-            DisclosureGroup("More options") {
+            DisclosureGroup(isExpanded: $s.moreOptions) {
                 VStack(alignment: .leading, spacing: 8) {
                     if setup {
                         let suggestions = s.suggestedDests()
                         if !suggestions.isEmpty {
-                            Menu("Use a nearby picks folder") {
+                            Menu {
                                 ForEach(suggestions, id: \.path) { u in
                                     Button(u.lastPathComponent) { s.changeSending(dest: u) }
                                 }
-                            }
+                            } label: { MenuLabel(text: "Use a nearby picks folder") }
+                                .menuStyle(.button).buttonStyle(Act.ghost).menuIndicator(.hidden).fixedSize().padding(.leading, -12)
                         }
                     }
-                    Text("Sorted inside by").foregroundStyle(Theme.textSecondary)
-                    HStack(spacing: 4) {
-                        ForEach(SplitBy.allCases, id: \.self) { b in
-                            Button(b.label) { s.changeSending(split: b) }.buttonStyle(Quiet(on: s.splitBy == b))
-                        }
-                    }
-                }.padding(.top, 8)
-            }
-        }.font(Theme.body)
+                    Text("Sorted inside by").type(Theme.small).foregroundStyle(Theme.text2)
+                    Segmented(options: SplitBy.allCases.map { .init(value: $0, word: $0.label) }, chosen: s.splitBy, pad: setup ? 10 : 8) { s.changeSending(split: $0) }
+                }.padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
+            } label: { Text("More options").type(Theme.label).foregroundStyle(Theme.text2) }
+        }
     }
-    private var example: String {
-        let original = "\(s.sourceName)/IMG_1.JPG", pick = "\(s.dest.lastPathComponent)/IMG_1.JPG"
-        return s.mode == .copy ? "\(original) stays  +  \(pick)" : "\(original) → \(pick)"
-    }
-}
-
-struct ProblemBanner: View {
-    @EnvironmentObject var s: Store
-    var problem: Problem?
-    var cardRemoved = false
-    @StateObject private var pulse = Pulse()
-    private final class Pulse: ObservableObject { @Published var active = false }
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(cardRemoved ? "The card was removed. Put it back to keep going."
-                     : problem?.text(destination: s.dest, count: s.problems) ?? "").font(Theme.bodyStrong)
-                if problem == .unreadable {
-                    Text("Turn on Full Disk Access, then open it again.").font(Theme.meta).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            Spacer(minLength: 4)
-            if let problem, !cardRemoved {
-                Button(problem.action) { s.resolve(problem) }.buttonStyle(Quiet(tint: Theme.warn))
-                Button("Dismiss") { s.dismissedProblem = problem }.buttonStyle(Quiet())
-            }
-        }.padding(.horizontal, 12).padding(.vertical, 4)
-            // Kept to the banner's own box: a background would otherwise bleed up over the top bar.
-            .background(cardRemoved && pulse.active ? Theme.surfaceHover : Theme.surface, ignoresSafeAreaEdges: [])
-            .overlay(alignment: .bottom) { Theme.warn.opacity(0.35).frame(height: 1) }
-            .onChange(of: s.cardPulse) { _, id in
-                guard cardRemoved else { return }
-                pulse.active = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                    if s.cardPulse == id { withAnimation(Theme.fade(0.08)) { pulse.active = false } }
-                }
-            }
+    private func sentence(_ t: String) -> some View {
+        Text(t).type(Theme.body).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
     }
 }
 
 // MARK: picking
 
+/// One column of rows: top bar, a problem if there is one, the photos, the strip, the status line. No row covers another.
 struct Cull: View {
     @EnvironmentObject var s: Store
     var body: some View {
+        let free = s.guideStep == nil      // nothing but the guide's own row takes clicks while it is open
         ZStack {
-            if s.view == .grid || s.visible.isEmpty {
-                VStack(spacing: 0) {
-                    TopBar().zIndex(1)
-                    banner
-                    StageRow(tools: s.tools) { stage }
-                    BottomBar()
-                    StatusLine(zoom: s.zoom)
-                }.ignoresSafeArea(edges: .top)
-            } else {
-                VStack(spacing: 0) {
-                    // A banner takes its own room, so it never covers the photo or its mark: the picture starts
-                    // under the unseen twin of what is drawn above it.
-                    if s.hasBanner { Color.clear.frame(height: 44); banner.hidden() }
-                    StageRow(tools: s.tools) { stage }
-                    StatusLine(zoom: s.zoom)
-                }.ignoresSafeArea(edges: .top)
-                VStack(spacing: 0) {
-                    // The banner sits under the top bar, which stays for as long as the banner does. It is always
-                    // the same bar, so an open Send popover does not close when a banner comes or goes.
-                    let top = s.barsOn || s.hasBanner
-                    TopBar().onHover { s.overBar = $0 }.opacity(top ? 1 : 0).allowsHitTesting(top)
-                        .frame(height: top ? 44 : 0).clipped()
-                    banner
-                    Spacer(minLength: 0).allowsHitTesting(false)
-                    VStack(spacing: 0) { Strip(); BottomBar() }.onHover { s.overBar = $0 }
-                        .opacity(s.barsOn ? 1 : 0).allowsHitTesting(s.barsOn)
-                }.padding(.bottom, 28).ignoresSafeArea(edges: .top)
-                    .animation(Theme.fade(s.barsOn ? 0.12 : 0.18), value: s.barsOn)
-            }
+            VStack(spacing: 0) {
+                if s.barsOn { TopBar().allowsHitTesting(free).zIndex(1).transition(.opacity) }
+                if s.cardRemoved { ProblemBanner(cardRemoved: true) }
+                else if let problem = s.bannerProblem { ProblemBanner(problem: problem) }
+                StageRow(tools: s.tools) { stage }.allowsHitTesting(free)
+                if let step = s.guideStep { FirstRunGuide(step: step) }
+                else if s.barsOn, s.view != .grid, !s.visible.isEmpty {
+                    if s.view == .one, s.current?.kind == .video { Scrubber(v: s.video) } else { Strip().transition(.opacity) }
+                }
+                StatusLine(zoom: s.zoom).allowsHitTesting(free)
+            }.ignoresSafeArea(edges: .top)
             if s.finished && s.guideStep == nil { Done().transition(.opacity) }
             if s.showHelp { Help().transition(.opacity) }
-            if let step = s.guideStep { FirstRunGuide(step: step) }
         }
         .animation(Theme.fade(0.14), value: s.finished)
-        .animation(Theme.fade(s.showHelp ? 0.14 : 0.10), value: s.showHelp)
-        .background(WindowButtons(show: s.barsOn || s.finished || s.showHelp || s.hasBanner))
-    }
-    @ViewBuilder var banner: some View {
-        if s.cardRemoved { ProblemBanner(cardRemoved: true) }
-        else if let problem = s.bannerProblem { ProblemBanner(problem: problem) }
+        .animation(Theme.fade(s.showHelp ? Theme.barsIn : Theme.barsOut), value: s.showHelp)
+        .background(WindowButtons(show: s.barsOn || s.finished || s.showHelp))
     }
     @ViewBuilder var stage: some View {
         if s.visible.isEmpty { Nothing() }
@@ -371,25 +294,27 @@ struct One: View {
     @ObservedObject var item: Item
     @ObservedObject var zoom: ZoomState
     var body: some View {
-        ZStack(alignment: .bottom) {
+        Group {
             if item.kind == .video {
                 PlayerView(player: s.video.player, tools: s.tools).onTapGesture { s.video.toggle() }
-                    .overlay { fitted { VideoDetails(video: s.video, awake: s.barsOn) }.allowsHitTesting(false) }
-                if s.barsOn { Scrubber(v: s.video).padding(.bottom, 124) }
             } else {
                 PhotoView(item: item, zoom: zoom, tools: s.tools, onSwipe: { s.go($0) })
-                    .opacity(item.mark == .reject ? 0.55 : 1)
             }
         }
-        .overlay { fitted { MarkEdge(item: item) } }
-        .overlay(alignment: .bottomTrailing) {
-            if zoom.mode == .pixels { Navigator(item: item, zoom: zoom).padding(.trailing, 12).padding(.bottom, s.barsOn ? 124 : 12) }
+        .speaks(item)
+        .overlay {
+            fitted {
+                EdgeGlow(item: item).id(item.id)
+                    .overlay(alignment: .bottom) { if item.mark == .pick { PickBar().offset(y: 8) } }
+                    .overlay(alignment: .bottom) { if item.kind == .video { VideoProgress(video: s.video).offset(y: 12) } }
+            }.allowsHitTesting(false)
         }
+        .overlay { if zoom.mode == .pixels { Navigator(item: item, zoom: zoom) } }
+        // 12 all round, and 12 more under the photo for its pick bar.
+        .padding(12).padding(.bottom, 12)
     }
     @ViewBuilder func fitted<V: View>(@ViewBuilder _ content: () -> V) -> some View {
-        if zoom.mode == .fit, item.meta.w > 0, item.meta.h > 0 {
-            content().aspectRatio(CGFloat(item.meta.w) / CGFloat(item.meta.h), contentMode: .fit)
-        } else { content() }
+        if zoom.mode == .fit, let a = item.aspect { content().aspectRatio(a, contentMode: .fit) } else { content() }
     }
 }
 
@@ -404,87 +329,171 @@ struct WindowButtons: NSViewRepresentable {
     }
 }
 
-/// The one thin line that always stays: the frames of this moment, how far along, what the last key did.
+/// The one line that always stays: where you are, what the last key did or what the next can do, where picks go.
 struct StatusLine: View {
     @EnvironmentObject var s: Store
     @ObservedObject var zoom: ZoomState
+    private var notice: Toast? { s.finished ? nil : s.toast.flatMap { s.guideStep == nil || $0.bad ? $0 : nil } }
     var body: some View {
-        GeometryReader { g in
+        HStack(spacing: 16) {
             HStack(spacing: 8) {
-                leading.frame(maxWidth: .infinity, alignment: .leading)
-                if !s.lastAction.isEmpty {
-                    HStack(spacing: 4) {
-                        if let mark = s.chipMark { Badge(mark: mark) }
-                        Text(s.lastAction).lineLimit(1)
-                        if !s.lastAction.hasPrefix("Undone"), !s.lastAction.hasPrefix("Nothing"),
-                           !s.lastAction.hasPrefix("Exposure"), !s.lastAction.hasPrefix("Redone") { Key("⌘Z") }
-                    }.foregroundStyle(Theme.textPrimary)
-                        // Chip and hints share one slot, so the one leaving goes at once and never sits under the other.
-                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
-                } else if s.showKeyHints {
-                    ViewThatFits(in: .horizontal) {
-                        hints(extras: g.size.width >= 1300)
-                        hints(extras: false)
-                    }.layoutPriority(1).transition(.identity)
+                if !s.barsOn, s.isFiltered {
+                    Button { s.clearFilters() } label: { HStack(spacing: 6) { Text("Filtered"); Image(systemName: "xmark").font(Theme.Icon.chevron) } }
+                        .buttonStyle(Act(height: 24, pad: 8)).help("Clear filters (⌃0)").accessibilityLabel("Clear filters")
                 }
-                HStack(spacing: 4) {
-                    Spacer(minLength: 0)
-                    SendPill(status: true)
-                        .overlay {
-                            if s.guideStep == 3 {
-                                RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.focus, lineWidth: 2).allowsHitTesting(false)
-                            }
-                        }
-                }.frame(maxWidth: .infinity, alignment: .trailing)
-            }.padding(.horizontal, 12)
-        }.font(Theme.meta).foregroundStyle(Theme.textSecondary)
-            .frame(height: 28).background(Theme.surface)
+                if let c = s.current { WhereAmI(item: c, zoom: zoom) }
+            }.frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
+            middle.layoutPriority(1)
+            HStack(spacing: 8) {
+                PicksButton()
+                if !s.barsOn { IconButton("rectangle.topthird.inset.filled", "Show bars", tip: "Show bars (Tab)") { s.toggleBars() } }
+            }.frame(minWidth: 150, maxWidth: .infinity, alignment: .trailing)
+        }.padding(.horizontal, 12)
+            .frame(height: 32).background(Theme.surface).topLine()
             .overlay(alignment: .top) { StatusPulse() }
-            .animation(Theme.fade(0.16), value: s.lastAction.isEmpty)
+            .animation(Theme.fade(Theme.fast), value: s.lastAction.isEmpty && notice == nil)
     }
-    private var leading: some View {
-        HStack(spacing: 8) {
-            if s.isFiltered {
-                Button { s.clearFilters() } label: {
-                    Text("Filter: \(s.filterText)  ✕").foregroundStyle(Theme.star).lineLimit(1)
-                }.buttonStyle(.plain).help("Clear filters (⌃0)")
-            }
-            if let c = s.current {
-                Text(s.position(of: c))
-                    .lineLimit(1).help("Moment \(c.moment + 1) of \(s.momentTotal) (photos taken within 2 seconds)")
-                if !s.isFiltered {
-                    HStack(spacing: 0) { ForEach(s.visible.filter { $0.moment == c.moment }.prefix(8)) { Dot(item: $0, on: $0.id == c.id) } }
-                }
-                if c.kind == .photo, zoom.mode == .pixels {
-                    Text(s.view == .side ? "100% · linked" : "100%").foregroundStyle(Theme.textPrimary).fixedSize()
-                }
-            }
+    /// One slot: a notice, the result of the last key, or the hints. The newest message wins. What leaves goes at once.
+    @ViewBuilder private var middle: some View {
+        let come = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
+        if let t = notice, s.noticeIsNewest || s.lastAction.isEmpty {
+            Notice(toast: t).lineLimit(1).truncationMode(.middle).help(t.text).id(t.id).transition(come)
+        } else if !s.lastAction.isEmpty {
+            HStack(spacing: 6) {
+                if let m = s.chipMark { Capsule().fill(m == .reject ? Theme.drop : Theme.pick).frame(width: 3, height: 12).accessibilityHidden(true) }
+                Text(s.lastAction).type(Theme.small).foregroundStyle(Theme.text).lineLimit(1)
+                if !s.lastAction.hasPrefix("Undone"), !s.lastAction.hasPrefix("Nothing"),
+                   !s.lastAction.hasPrefix("Redone") { Key("⌘Z") }
+            }.fixedSize().transition(come)
+        } else if s.showKeyHints, let c = s.current {
+            Hints(item: c).transition(.identity)
         }
-    }
-    private func hints(extras: Bool) -> some View {
-        HStack(spacing: 8) {
-            switch s.view {
-            case .side:
-                hint("↓", s.loneMoment ? s.downWord : "None of these"); hint("⏎", s.enterWord); hint("↑", "Keep, stay"); hint("← →", "Next photo")
-            case .one:
-                hint("↓", "Reject"); hint("↑", "Pick"); hint("⏎", s.enterWord); hint("← →", "Next photo")
-            case .grid:
-                hint("Arrows", "Move"); hint("P", "Pick"); hint("X", "Reject"); hint("⏎", "Open")
-            }
-            if extras { hint("⌘Z", "Undo"); hint("?", "All keys") }
-        }.fixedSize()
-    }
-    func hint(_ cap: String, _ label: String) -> some View {
-        HStack(spacing: 4) { Key(cap, active: s.flashedKey == cap); Text(label) }
     }
 }
 
-struct Dot: View {
+/// Position, dots, mark, file and camera data. Drops the least useful part first when room is short.
+struct WhereAmI: View {
+    @EnvironmentObject var s: Store
     @ObservedObject var item: Item
-    let on: Bool
+    @ObservedObject var zoom: ZoomState
     var body: some View {
-        Circle().fill(item.mark == .pick ? Theme.pick : item.mark == .reject ? Theme.rejectedDot : Theme.openDot).frame(width: 7, height: 7)
-            .padding(2.5).overlay(Circle().strokeBorder(on ? Theme.white : .clear, lineWidth: 1.2))
+        let more = details
+        FitLine {
+            (Text("Moment ").run(Theme.small, Theme.text2) + Text("\(item.moment + 1)").run(Theme.mono, Theme.text)
+             + Text(" of ").run(Theme.small, Theme.text2) + Text("\(s.momentTotal)").run(Theme.mono, Theme.text))
+                .help("Photos taken within 2 seconds are one moment")
+                .accessibilityLabel(s.position(of: item)).leaves(at: 3)
+            Text("\(item.moment + 1)/\(s.momentTotal)").type(Theme.mono).foregroundStyle(Theme.text).accessibilityHidden(true).leaves(at: -3)
+            if let compare = s.compare {
+                Text(compare.pinnedID == nil ? "Comparing" : "Pinned").type(Theme.label).foregroundStyle(Theme.text)
+                if let p = compare.pinnedID, let pin = s.sideItems.first(where: { $0.id == p }) {
+                    AtMost(160) { Text(pin.name).type(Theme.mono).foregroundStyle(Theme.text2).lineLimit(1).truncationMode(.middle) }.help(pin.name).leaves(at: 1)
+                }
+            }
+            dots
+            if s.view == .one, item.mark != .none {
+                Text(item.mark == .pick ? "Kept" : "Dropped").type(Theme.label).foregroundStyle(item.mark == .pick ? Theme.pick : Theme.drop).leaves(at: 3)
+            }
+            AtMost(220) { Text(item.name).type(Theme.mono).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle) }.help(item.name).leaves(at: 2)
+            if !more.isEmpty { text(more).leaves(at: 2) }
+            if s.view == .one, item.kind == .photo { text(item.cameraData.map { ($0, Theme.text2) }).leaves(at: 1) }
+        }.frame(height: 32)
+    }
+    @ViewBuilder private var dots: some View {
+        let frames = s.compare != nil ? s.sideItems : s.visible.filter { $0.moment == item.moment }
+        if frames.count > 8 {
+            Text("\((frames.firstIndex { $0.id == item.id } ?? 0) + 1)/\(frames.count)").type(Theme.mono).foregroundStyle(Theme.text).fixedSize().accessibilityHidden(true)
+        } else {
+            HStack(spacing: 4) { ForEach(frames) { Dot(item: $0, on: $0.id == item.id) } }.padding(.horizontal, 3)
+        }
+    }
+    private var details: [(String, Color)] {
+        var t: [(String, Color)] = []
+        if item.hasRaw && item.files.count > 1 { t.append(("+ RAW", Theme.text2)) }
+        if item.stars > 0 { t.append((item.starText, Theme.text)) }
+        if let a = item.album { t.append((a, Theme.text2)) }
+        if item.kind == .video { t.append((Fmt.clock(item.meta.duration ?? 0), Theme.text2)) }
+        else if zoom.mode == .pixels { t.append((s.view == .side ? "100% linked" : "100%", Theme.text)) }
+        return t
+    }
+    private func text(_ t: [(String, Color)]) -> Text {
+        t.enumerated().reduce(Text("")) { $0 + Text(($1.offset > 0 ? "  " : "") + $1.element.0).run(Theme.mono, $1.element.1) }
+    }
+}
+extension Item {
+    /// Time, shutter, aperture, ISO and focal length, the ones the file has.
+    var cameraData: [String] {
+        let m = meta; var t = [Fmt.time.string(from: m.date)]
+        if let x = m.shutter, x > 0 { t.append(x >= 0.4 ? String(format: "%.1fs", x) : "1/\(Int((1 / x).rounded()))") }
+        if let x = m.f { t.append("f/" + String(format: "%g", (x * 10).rounded() / 10)) }
+        if let x = m.iso { t.append("ISO \(x)") }
+        if let x = m.focal { t.append("\(Int(x)) mm") }
+        return t
+    }
+}
+
+/// What the main keys do here. A click does what the key does.
+struct Hints: View {
+    @EnvironmentObject var s: Store
+    let item: Item
+    var body: some View {
+        HStack(spacing: 4) {
+            switch s.view {
+            case .side:
+                hint("↓", s.downWord) { s.noneOfThese() }
+                hint("⏎", s.enterWord) { s.keepOnly() }
+                hint("↑", "Keep, stay") { s.keepAndStay() }
+                if s.compare != nil { hint("Esc", "Stop comparing") { s.endCompare() } }
+                more
+            case .one:
+                hint("↓", "Drop") { s.noneOfThese() }
+                hint("↑", "Keep") { s.decide(.pick) }
+                if !s.loneMoment { hint("⏎", s.enterWord) { s.keepOnly() } } // alone, ⏎ does the same as ↑
+                more
+            case .grid where !s.chosen.isEmpty:
+                if s.chosen.count > 1 { hint("C", "Compare \(s.chosen.count) photos") { s.openSide() } }
+                else { hint("V", "Choose another") { s.togglePin() } }
+                hint("Esc", "Clear") { s.clearChosen() }
+            case .grid:
+                hint("P", "Keep") { s.decide(.pick) }
+                hint("X", "Drop") { s.decide(.reject) }
+                hint("⏎", "Open") { s.openCurrentInOne() }
+            }
+        }.fixedSize().disabled(s.cardRemoved)
+    }
+    private func hint(_ cap: String, _ word: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: 6) {
+                Key(cap, active: s.flashedKey == cap).accessibilityHidden(true)
+                Text(word).type(Theme.small).foregroundStyle(Theme.text2)
+            }
+        }.buttonStyle(Act.line).accessibilityLabel(word).accessibilityHint(Key.spoken(cap))
+    }
+    private var more: some View {
+        Menu {
+            Menu("Stars") {
+                Button("Clear stars (0)") { s.rate(0) }
+                ForEach(1...5, id: \.self) { n in Button(Fmt.plural(n, "star")) { s.rate(n) } }
+            }
+            Menu("Album") {
+                ForEach(Array(s.albums.enumerated()), id: \.element) { n, a in
+                    Button { s.setAlbum(item.album == a ? nil : a) } label: { Text((item.album == a ? "✓ " : "") + a + (n < 9 ? "   ⌥\(n + 1)" : "")) }
+                }
+                if !s.albums.isEmpty { Divider() }
+                Button("New album…") { s.newAlbum() }
+            }
+            Button("Clear mark (U)") { s.clearMark() }
+            if s.compare == nil {
+                Button("Drop the rest of the moment (⌫)") { s.dropMoment() }
+                Divider()
+                Button("Pin and compare with others (V)") { s.togglePin() }
+            } else {
+                Divider()
+                Button("Stop comparing (Esc)") { s.endCompare() }
+            }
+        } label: { Image(systemName: "ellipsis").font(Theme.Icon.button).foregroundStyle(Theme.text2) }
+            .menuStyle(.button).buttonStyle(Act.icon).menuIndicator(.hidden).fixedSize()
+            .help("More for this photo").accessibilityLabel("More for this photo")
     }
 }
 
@@ -501,36 +510,12 @@ struct StageRow<V: View>: View {
     }
 }
 
-/// The state of the photo, always in the same corner, plus a short flash when a key lands.
-struct MarkEdge: View {
-    @EnvironmentObject var s: Store
-    @ObservedObject var item: Item
-    var body: some View {
-        EdgeGlow(item: item).id(item.id)
-            .overlay(alignment: .topLeading) {
-                if item.mark != .none {
-                    Label(item.mark == .pick ? "Picked" : "Rejected", systemImage: item.mark == .pick ? "checkmark" : "xmark")
-                        .font(Theme.bodyStrong).foregroundStyle(Theme.ink).padding(.horizontal, 8).frame(height: 28)
-                        .background(item.mark == .pick ? Theme.pick : Theme.reject, in: Capsule()).padding(12)
-                        .transition(.opacity)
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if item.stars > 0 {
-                    Text(String(repeating: "★", count: item.stars)).font(Theme.bodyStrong)
-                        .foregroundStyle(Theme.star).shadow(color: Theme.ink, radius: 3).padding(12)
-                }
-            }
-            .allowsHitTesting(false)
-    }
-}
-
 /// On at once, gone in 140 ms.
 private final class Flash: ObservableObject {
     @Published var visible = false
     @Published var color = Theme.pick
     func go(_ mark: Mark, hold: Double?, current: @escaping () -> Bool) {
-        color = mark == .reject ? Theme.reject : Theme.pick
+        color = mark == .reject ? Theme.drop : Theme.pick
         var immediate = Transaction(animation: nil)
         immediate.disablesAnimations = true
         withTransaction(immediate) { visible = true }
@@ -547,7 +532,7 @@ struct EdgeGlow: View {
     @ObservedObject var item: Item
     @StateObject private var model = Flash()
     var body: some View {
-        Rectangle().strokeBorder(model.color, lineWidth: 4).opacity(model.visible ? 1 : 0)
+        RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(model.color, lineWidth: 4).opacity(model.visible ? 1 : 0)
             .onChange(of: s.flashID) { _, id in
                 guard s.decidedIDs.contains(item.id) else { return }
                 model.go(item.mark, hold: s.testHold) { s.flashID == id }
@@ -580,72 +565,97 @@ struct Navigator: View {
             let cy = min(max(zoom.center.y, vy / 2), 1 - vy / 2)
             Thumb(item: item, whole: true).frame(width: nw, height: nh)
                 .overlay(alignment: .topLeading) {
-                    Rectangle().strokeBorder(Theme.white, lineWidth: 1)
+                    Rectangle().strokeBorder(Theme.text, lineWidth: 1)
                         .frame(width: vx * nw, height: vy * nh)
                         .offset(x: (cx - vx / 2) * nw, y: (cy - vy / 2) * nh)
                 }
-                .padding(4).background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 4))
+                .padding(4).background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.corner))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        }.allowsHitTesting(false)
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
-struct VideoDetails: View {
+/// How far the video is, in the row under it. White, because green under a photo means kept.
+struct VideoProgress: View {
     @ObservedObject var video: VideoModel
-    let awake: Bool
     var body: some View {
-        Color.clear.overlay(alignment: .topLeading) {
-            Text("VIDEO · \(Fmt.clock(video.length))").font(Theme.caption).padding(8)
-                .background(Theme.posterLabel, in: Capsule()).padding(12)
-        }.overlay(alignment: .bottom) {
-            if !awake {
-                GeometryReader { g in
-                    Theme.pick.frame(width: g.size.width * (video.length > 0 ? min(1, video.time / video.length) : 0))
-                }.frame(height: 2)
+        GeometryReader { g in
+            Theme.text.frame(width: g.size.width * (video.length > 0 ? min(1, video.time / video.length) : 0))
+        }.frame(height: 2).accessibilityHidden(true)
+    }
+}
+
+/// Where each photo of a page goes: at its own shape, 12 between neighbours, every row centred.
+struct Packing {
+    static let gap: CGFloat = 12, rowGap: CGFloat = 8, barRow: CGFloat = 12, moreRow: CGFloat = 24
+    private(set) var boxes: [CGRect] = []
+    /// `shapes` are width to height. `fill` gives every photo its whole cell, for 100%.
+    init(_ shapes: [CGFloat], in z: CGSize, fill: Bool, more: Bool) {
+        let n = shapes.count
+        guard n > 0, z.width > 0, z.height > 0 else { return }
+        let height = z.height - (more ? Self.moreRow : 0)
+        func cell(_ c: Int) -> CGSize {
+            let r = (n + c - 1) / c
+            return CGSize(width: max(1, (z.width - CGFloat(c - 1) * Self.gap) / CGFloat(c)),
+                          height: max(1, (height - CGFloat(r - 1) * Self.rowGap) / CGFloat(r) - Self.barRow))
+        }
+        func area(_ c: Int) -> CGFloat { let b = cell(c), k = min(b.width / shapes[0], b.height); return k * k * shapes[0] }
+        let cols = (1...n).max { area($0) < area($1) } ?? 1, box = cell(cols)
+        let sizes = shapes.map { a -> CGSize in
+            if fill { return box }
+            let w = min(box.width, box.height * a); return CGSize(width: w, height: w / a)
+        }
+        let rows = stride(from: 0, to: n, by: cols).map { Array(sizes[$0..<min(n, $0 + cols)]) }
+        let tall = rows.map { $0.map(\.height).max() ?? 0 }
+        var y = max(0, (height - tall.reduce(0) { $0 + $1 + Self.barRow } - CGFloat(rows.count - 1) * Self.rowGap) / 2)
+        for (row, h) in zip(rows, tall) {
+            var x = (z.width - row.reduce(0) { $0 + $1.width } - CGFloat(row.count - 1) * Self.gap) / 2
+            for size in row {
+                boxes.append(CGRect(x: x, y: y + (h - size.height) / 2, width: size.width, height: size.height))
+                x += size.width + Self.gap
             }
+            y += h + Self.barRow + Self.rowGap
         }
     }
 }
 
 struct SideBySide: View {
     @EnvironmentObject var s: Store
+    var body: some View { Tiles(zoom: s.zoom) }
+}
+private struct Tiles: View {
+    @EnvironmentObject var s: Store
+    @ObservedObject var zoom: ZoomState
     var body: some View {
-        let list = s.sidePage, focus = s.currentID, more = s.sideRemaining
+        let list = Array(s.sidePage), focus = s.currentID, more = s.sideRemaining
         GeometryReader { g in
-            let cols = columns(list, g.size)
-            let rows = max(1, Int(ceil(Double(list.count) / Double(cols))))
-            let w = (g.size.width - CGFloat(cols - 1) * 4) / CGFloat(cols)
-            let h = (g.size.height - CGFloat(rows - 1) * 4) / CGFloat(rows)
+            let boxes = Packing(list.map { $0.aspect ?? 1.5 }, in: g.size, fill: zoom.mode != .fit, more: more > 0).boxes
             ZStack(alignment: .topLeading) {
-                ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
-                    let box = CGRect(x: CGFloat(index % cols) * (w + 4), y: CGFloat(index / cols) * (h + 4), width: w, height: h)
-                    Tile(item: item, zoom: s.zoom, on: item.id == focus, alone: list.count == 1,
-                         index: index + 1, more: index == list.count - 1 ? more : 0)
-                        .frame(width: w, height: h).clipped()
+                ForEach(Array(zip(list, boxes)), id: \.0.id) { item, box in
+                    Tile(item: item, zoom: zoom, on: item.id == focus, alone: list.count == 1)
+                        .frame(width: box.width, height: box.height)
                         .position(x: box.midX, y: box.midY)
                         // A tile arrives at once. Only the one X throws out fades, as the rest close up.
                         .transition(.asymmetric(insertion: .identity, removal: .modifier(
                             active: Departing(progress: 1, store: s, item: item, box: box),
                             identity: Departing(progress: 0, store: s, item: item, box: box))))
                 }
-            }.frame(width: g.size.width, height: g.size.height)
-                .animation(s.compareReflow ? Theme.fade(s.testHold ?? 0.16) : nil, value: list.map(\.id))
-                .overlay {
-                    if s.guideStep == 1 { GuideFocus().allowsHitTesting(false) }
+                if more > 0, let last = boxes.last {
+                    KeyButton("+\(more) more", "→", Act(height: 24, pad: 8)) { s.showMoreTiles() }
+                        .help("Show the next photo in this moment")
+                        .frame(width: last.width, height: 24, alignment: .trailing)
+                        .position(x: last.midX, y: last.maxY + Packing.barRow + 12)
                 }
-        }.padding(4)
-    }
-    private func columns(_ l: ArraySlice<Item>, _ z: CGSize) -> Int {
-        let a = l.first.map { $0.meta.h > 0 ? CGFloat($0.meta.w) / CGFloat($0.meta.h) : 1.5 } ?? 1.5
-        return (1...max(1, l.count)).max { area($0, l.count, a, z) < area($1, l.count, a, z) } ?? 1
-    }
-    private func area(_ c: Int, _ n: Int, _ a: CGFloat, _ z: CGSize) -> CGFloat {
-        let r = max(1, ceil(CGFloat(n) / CGFloat(c))), w = z.width / CGFloat(c), h = z.height / r
-        let k = min(w / a, h); return k * k * a
+            }.frame(width: g.size.width, height: g.size.height)
+                .animation(s.compareReflow ? Theme.fade(s.testHold ?? Theme.fast) : nil, value: list.map(\.id))
+                .overlay {
+                    if s.guideStep == 1 { GuideFocus().padding(-6).allowsHitTesting(false) }
+                }
+        }.padding(12)
     }
 }
 
-/// The tile X throws out keeps its red edge and ✕ while it fades. It is already off the stage and takes no clicks.
+/// The tile X throws out keeps its red edge while it fades. It is already off the stage and takes no clicks.
 struct Departing: ViewModifier, Animatable {
     var progress: Double
     let store: Store
@@ -655,9 +665,7 @@ struct Departing: ViewModifier, Animatable {
     func body(content: Content) -> some View {
         content.overlay {
             if progress > 0, item.mark == .reject, store.decidedIDs == [item.id] {
-                Rectangle().strokeBorder(Theme.reject, lineWidth: 4)
-                    .overlay(alignment: .topLeading) { Badge(mark: .reject).padding(8) }
-                    .aspectRatio(item.meta.h > 0 && store.zoom.mode == .fit ? CGFloat(item.meta.w) / CGFloat(item.meta.h) : nil, contentMode: .fit)
+                RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.drop, lineWidth: 4)
                     .frame(width: box.width, height: box.height)
                     .position(x: box.midX, y: box.midY)
                     .transition(.identity)
@@ -673,81 +681,73 @@ struct Tile: View {
     @ObservedObject var item: Item
     @ObservedObject var zoom: ZoomState
     let on: Bool, alone: Bool
-    let index: Int, more: Int
     var body: some View {
         Group {
             if item.kind == .video {
-                Thumb(item: item, whole: true).onTapGesture { s.currentID = item.id }
+                Thumb(item: item, whole: true)
+                    .overlay {
+                        Image(systemName: "play.fill").font(Theme.Icon.play).foregroundStyle(Theme.text)
+                            .frame(width: 44, height: 44).background(Theme.bg.opacity(0.6), in: Circle())
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                    .onTapGesture { s.currentID = item.id }
                     .onTapGesture(count: 2) { s.currentID = item.id; s.openCurrentInOne() }
             } else {
                 PhotoView(item: item, zoom: zoom, tools: s.tools, clickZooms: alone || on,
                           onClick: { s.currentID = item.id }, onSwipe: { s.goMoment($0) })
             }
-        }.overlay {
-            if zoom.mode == .fit, item.meta.w > 0, item.meta.h > 0 {
-                marks.aspectRatio(CGFloat(item.meta.w) / CGFloat(item.meta.h), contentMode: .fit)
-            } else { marks }
         }
-        .overlay(alignment: .top) {
-            if more > 0 {
-                Button { s.showMoreTiles() } label: { ActionLabel(text: "+\(more) more", key: "→") }
-                    .buttonStyle(Quiet()).padding(8).help("Show the next photo in this moment")
-            }
-        }
-    }
-    var marks: some View {
+        .dropped(item.mark == .reject)
+        .speaks(item)
         // The ring jumps to the next frame on the key, even while the tiles are still gliding.
-        Rectangle().strokeBorder(Theme.focus, lineWidth: 3).animation(nil) { $0.opacity(on ? 1 : 0) }
-            // Only decided tiles flash, and only ones that stay: a tile X removes is drawn by Departing.
-            .overlay { EdgeGlow(item: item).id(item.id) }
-            .overlay(alignment: .topLeading) { Badge(mark: item.mark).padding(8) }
-            .overlay(alignment: .topTrailing) {
-                Text("\(index)").font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                    .frame(minWidth: 22, minHeight: 22).background(Theme.posterLabel, in: Capsule()).padding(8)
-            }
-            .overlay(alignment: .bottomLeading) {
-                if item.stars > 0 { Text(String(repeating: "★", count: item.stars)).foregroundStyle(Theme.star).padding(8) }
-            }
-            .overlay {
-                if item.kind == .video {
-                    Text("▶").font(Theme.title).padding(8).background(Theme.posterLabel, in: Capsule())
-                }
-            }.allowsHitTesting(false)
+        .overlay { CurrentRing().animation(nil) { $0.opacity(on ? 1 : 0) } }
+        // Only decided tiles flash, and only ones that stay: a tile X removes is drawn by Departing.
+        .overlay { EdgeGlow(item: item).id(item.id) }
+        .overlay(alignment: .bottom) { if item.mark == .pick { PickBar().offset(y: 8) } }
     }
 }
 
 struct Grid: View {
     @EnvironmentObject var s: Store
+    private static let side: CGFloat = 24, gap: CGFloat = 12
     var body: some View {
         GeometryReader { g in
-            let cols = max(1, Int((g.size.width - 24) / (s.gridSize + 8)))
+            let cols = max(1, Int((g.size.width - 2 * Self.side + Self.gap) / (s.gridSize + Self.gap)))
+            let captions = s.items.contains { $0.stars > 0 || $0.album != nil || $0.kind == .video }
             ScrollViewReader { p in
                 ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(s.gridSize), spacing: 8), count: cols),
-                              alignment: .center, spacing: 8, pinnedViews: [.sectionHeaders]) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(s.gridSize), spacing: Self.gap), count: cols),
+                              alignment: .leading, spacing: 16, pinnedViews: [.sectionHeaders]) {
                         ForEach(s.sections()) { sec in
                             SwiftUI.Section {
                                 ForEach(Array(sec.items.enumerated()), id: \.element.id) { n, i in
-                                    let first = n == 0 || sec.items[n - 1].moment != i.moment
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Cell(item: i, on: i.id == s.currentID)
-                                        if i.momentCount > 1 {
-                                            Theme.hairline.frame(height: 2)
-                                                .padding(.trailing, n + 1 < sec.items.count && n % cols < cols - 1 && sec.items[n + 1].moment == i.moment ? -8 : 0)
-                                            Text(first ? "×\(i.momentCount)" : " ").font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                                        } else { Color.clear.frame(height: 18) }
-                                    }.id(i.id)
+                                    Cell(item: i, on: i.id == s.currentID, size: s.gridSize, captions: captions)
+                                        .background { tray(sec.items, n, cols) }
+                                        .id(i.id)
                                 }
                             } header: {
                                 if !sec.title.isEmpty { header(sec) }
                             }
                         }
-                    }.padding(16)
+                    }.padding(.horizontal, Self.side).padding(.vertical, 16)
                 }
                 .onAppear { s.gridColumns = cols; DispatchQueue.main.async { p.scrollTo(s.currentID, anchor: .center) } }
                 .onChange(of: cols) { _, n in s.gridColumns = n; p.scrollTo(s.currentID) }
                 .onChange(of: s.currentID) { _, n in p.scrollTo(n) }
             }
+        }
+    }
+    /// The frames of one moment lie on one plate, which runs on through the gap to the next frame in the row.
+    @ViewBuilder private func tray(_ list: [Item], _ n: Int, _ cols: Int) -> some View {
+        if list[n].momentCount > 1 {
+            let before = n % cols > 0 && list[n - 1].moment == list[n].moment
+            let after = n % cols < cols - 1 && n + 1 < list.count && list[n + 1].moment == list[n].moment
+            let l = before ? 0 : Theme.cornerControl, r = after ? 0 : Theme.cornerControl
+            UnevenRoundedRectangle(topLeadingRadius: l, bottomLeadingRadius: l, bottomTrailingRadius: r, topTrailingRadius: r)
+                .fill(Theme.surface)
+                // 4 at the ends, not 6, so the plates of two moments side by side do not touch.
+                .padding(.leading, before ? -6 : -4).padding(.trailing, after ? -6 : -4).padding(.vertical, -6)
+                .accessibilityHidden(true)
         }
     }
     private func header(_ sec: Section) -> some View {
@@ -756,50 +756,48 @@ struct Grid: View {
         let last = sec.items.last.map { Fmt.time.string(from: $0.meta.date) }
         let range = s.section == .scene && first != last ? sec.title + " to " + (last ?? "") : sec.title
         return HStack(spacing: 8) {
-            Text(range).font(Theme.bodyStrong)
-            Text("\(sec.items.count)").foregroundStyle(Theme.textSecondary)
+            Text(range).type(Theme.labelStrong)
+            Text("\(sec.items.count)").type(Theme.mono).foregroundStyle(Theme.text2)
+            Spacer(minLength: 0)
             if s.section == .scene, undecided > 0 {
-                Button("Reject the \(undecided) undecided") { s.dropAll(sec.items) }.buttonStyle(Quiet())
+                Button("Drop the \(undecided) left") { s.dropAll(sec.items) }.buttonStyle(Act.ghost).padding(.trailing, -12)
             }
-        }.font(Theme.meta).frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 4).background(Theme.canvas)
+        }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 36).bottomLine()
+            .background(Theme.bg.padding(.horizontal, -Self.side))
     }
 }
 
 struct Cell: View {
     @EnvironmentObject var s: Store
     @ObservedObject var item: Item
-    let on: Bool
+    let on: Bool, size: CGFloat, captions: Bool
     var body: some View {
-        Theme.surface.aspectRatio(1, contentMode: .fit)
-            .overlay(Thumb(item: item, whole: true).opacity(item.mark == .reject ? 0.30 : 1)).clipped()
-            .overlay(alignment: .topLeading) { Badge(mark: item.mark).padding(6) }
-            .overlay(alignment: .bottomLeading) {
+        let box = CGSize(width: size, height: (size * 2 / 3).rounded()), a = item.aspect ?? 1.5
+        let w = min(box.width, box.height * a)
+        VStack(spacing: 0) {
+            Thumb(item: item, whole: true).frame(width: w, height: w / a)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+                .dropped(item.mark == .reject)
+                .overlay { if on { CurrentRing() } }
+                .overlay { if s.chosen.contains(item.id) { ChosenRing() } }
+                .frame(width: box.width, height: box.height)
+            PickBar(height: 3).frame(width: w).opacity(item.mark == .pick ? 1 : 0).padding(.top, 4)
+            if captions {
                 HStack(spacing: 6) {
-                    if item.stars > 0 { Text(String(repeating: "★", count: item.stars)).foregroundStyle(Theme.star) }
-                    if let a = item.album { Text(a).lineLimit(1) }
-                }.font(.system(size: 11, weight: .semibold)).shadow(color: Theme.ink, radius: 3).padding(7)
+                    if item.stars > 0 { Text(item.starText).type(Theme.mono).fixedSize() }
+                    if let a = item.album { Text(a).type(Theme.small).foregroundStyle(Theme.text2).lineLimit(1) }
+                    Spacer(minLength: 0)
+                    if item.kind == .video { Text(Fmt.clock(item.meta.duration ?? 0)).type(Theme.mono).foregroundStyle(Theme.text2).fixedSize() }
+                }.frame(height: 16).padding(.top, 2)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if item.kind == .video {
-                    Text("▶ \(Fmt.clock(item.meta.duration ?? 0))").font(Theme.caption).padding(4)
-                        .background(Theme.posterLabel, in: RoundedRectangle(cornerRadius: 4)).padding(4)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(on ? Theme.focus : .clear, lineWidth: 3))
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) { s.currentID = item.id; s.setView(.one) }
-            .simultaneousGesture(TapGesture().onEnded { s.currentID = item.id })
-    }
-}
-struct Badge: View {
-    let mark: Mark
-    var body: some View {
-        if mark != .none {
-            Image(systemName: mark == .pick ? "checkmark" : "xmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.ink).frame(width: 18, height: 18)
-                .background(RoundedRectangle(cornerRadius: 4).fill(mark == .pick ? Theme.pick : Theme.reject))
         }
+        .contentShape(Rectangle())
+        .speaks(item).accessibilityAddTraits(s.chosen.contains(item.id) ? .isSelected : [])
+        .onTapGesture(count: 2) { s.currentID = item.id; s.setView(.one) }
+        .simultaneousGesture(TapGesture().onEnded {
+            let keys = NSEvent.modifierFlags
+            s.gridClick(item, add: keys.contains(.command), range: keys.contains(.shift))
+        })
     }
 }
 
@@ -810,19 +808,17 @@ struct Strip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 2) {
                     ForEach(Array(s.visible.enumerated()), id: \.element.id) { n, i in
-                        HStack(spacing: 0) {
-                            if n > 0 && s.visible[n - 1].moment != i.moment {
-                                Theme.hairline.frame(width: 1, height: 38).frame(width: 12)
-                            }
-                            StripCell(item: i, on: i.id == s.currentID)
-                        }.id(i.id)
+                        let on = i.id == s.currentID
+                        StripCell(item: i, on: on)
+                            .padding(.leading, n > 0 && s.visible[n - 1].moment != i.moment ? 10 : 0)
+                            .zIndex(on ? 1 : 0).id(i.id)
                     }
-                }.padding(.horizontal, 14)
-            }.frame(height: 60)
+                }.padding(.horizontal, 12)
+            }.frame(height: 56)
                 .onAppear { DispatchQueue.main.async { p.scrollTo(s.currentID, anchor: .center) } }
                 .onChange(of: s.currentID) { _, n in p.scrollTo(n, anchor: .center) }
                 .onChange(of: s.filter) { _, _ in DispatchQueue.main.async { p.scrollTo(s.currentID, anchor: .center) } }
-        }.background { Theme.chromeBlur }
+        }.background(Theme.surface).topLine()
     }
 }
 struct StripCell: View {
@@ -830,33 +826,35 @@ struct StripCell: View {
     @ObservedObject var item: Item
     let on: Bool
     var body: some View {
-        let a = item.meta.h > 0 ? min(1.8, max(0.6, CGFloat(item.meta.w) / CGFloat(item.meta.h))) : 1.5
-        Thumb(item: item).opacity(item.mark == .reject ? 0.30 : 1).frame(width: 50 * a, height: 50).clipped()
-            .overlay(alignment: .bottomTrailing) { if item.kind == .video { Image(systemName: "play.fill").font(.system(size: 9)).shadow(radius: 2).padding(4) } }
-            .overlay(alignment: .bottom) { if item.mark == .pick { Theme.pick.frame(height: 4) } }
-            .overlay(Rectangle().strokeBorder(on ? Theme.focus : .clear, lineWidth: 2.5))
-            .contentShape(Rectangle()).onTapGesture { s.currentID = item.id }
+        Thumb(item: item).frame(width: 40 * min(1.8, max(0.6, item.aspect ?? 1.5)), height: 40)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+            .dropped(item.mark == .reject)
+            .overlay { if on { CurrentRing() } }
+            // 4 under, not 3, so the ring round a kept photo does not cut into its bar.
+            .overlay(alignment: .bottom) { if item.mark == .pick { PickBar(height: 3).offset(y: 7) } }
+            .contentShape(Rectangle()).speaks(item).onTapGesture { s.currentID = item.id }
     }
 }
 
+/// Takes the strip's place while a video plays in One.
 struct Scrubber: View {
     @ObservedObject var v: VideoModel
     var body: some View {
         HStack(spacing: 12) {
-            Button { v.toggle() } label: { Label(v.playing ? "Pause" : "Play", systemImage: v.playing ? "pause.fill" : "play.fill") }.buttonStyle(.plain)
-            Text(Fmt.clock(v.time)).monospacedDigit()
+            IconButton(v.playing ? "pause.fill" : "play.fill", v.playing ? "Pause" : "Play") { v.toggle() }
+            Text(Fmt.clock(v.time)).type(Theme.mono)
             GeometryReader { g in
                 let k = v.length > 0 ? min(1, v.time / v.length) : 0
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.rejectedDot).frame(height: 4)
-                    Capsule().fill(Theme.white).frame(width: g.size.width * k, height: 4)
+                    Capsule().fill(Theme.lineStrong).frame(height: 3)
+                    Capsule().fill(Theme.text).frame(width: g.size.width * k, height: 3)
                 }.frame(maxHeight: .infinity).contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onChanged { e in v.seek(min(max(0, e.location.x / g.size.width), 0.999) * v.length) })
-            }
-            Text(Fmt.clock(v.length)).monospacedDigit()
-            Button { v.muted.toggle() } label: { Label(v.muted ? "Unmute" : "Mute", systemImage: v.muted ? "speaker.slash.fill" : "speaker.wave.2.fill") }.buttonStyle(.plain)
-        }.font(.system(size: 13)).padding(.horizontal, 16).frame(maxWidth: 620).frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.scrim)).padding(.horizontal, 20)
+            }.accessibilityElement().accessibilityLabel("Position").accessibilityValue("\(Fmt.clock(v.time)) of \(Fmt.clock(v.length))")
+            Text(Fmt.clock(v.length)).type(Theme.mono)
+            IconButton(v.muted ? "speaker.slash.fill" : "speaker.wave.2.fill", v.muted ? "Unmute" : "Mute") { v.muted.toggle() }
+        }.frame(maxWidth: 620).frame(height: 32).padding(.horizontal, 12)
+            .frame(maxWidth: .infinity).frame(height: 56).background(Theme.surface).topLine()
     }
 }
 
@@ -865,24 +863,43 @@ struct Scrubber: View {
 struct TopBar: View {
     @EnvironmentObject var s: Store
     var body: some View {
-        HStack(spacing: 8) {
-            Button { s.closeSession() } label: { Label(s.sourceName, systemImage: "chevron.left").lineLimit(1) }
-                .buttonStyle(Quiet()).frame(maxWidth: 144).help("Back to all folders")
-            ForEach(Filter.allCases, id: \.self) { f in
-                Button("\(f.rawValue.capitalized) \(s.counts[f] ?? 0)") { s.filter = f }
-                    .buttonStyle(Quiet(on: s.filter == f, tint: f == .picked ? Theme.pick : Theme.textPrimary))
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 4) { tab(.one, "One", "E"); tab(.side, "Moment", "C"); tab(.grid, "All", "G") }
-            Spacer(minLength: 0)
-            SortMenu()
-            ToolsMenu(t: s.tools).frame(minHeight: 28)
-            Button { s.tools.info.toggle() } label: { ActionLabel(text: "Info", key: "I") }.buttonStyle(Quiet())
-            SendPill()
-        }.padding(.leading, 80).padding(.trailing, 12).frame(height: 44).background { Theme.chromeBlur }
+        GeometryReader { g in
+            HStack(spacing: 8) {
+                AtMost(g.size.width < 1300 ? 120 : 180) {
+                    Button { s.closeSession() } label: {
+                        HStack(spacing: 6) { Image(systemName: "chevron.left").font(Theme.Icon.cap); Text(s.sourceName).truncationMode(.middle) }
+                    }.buttonStyle(Act(kind: .ghost, pad: 8)).help("Back to all folders").accessibilityLabel("Back to all folders").accessibilityValue(s.sourceName)
+                }.padding(.trailing, 8)
+                Segmented(options: Filter.allCases.map { f in
+                    let n = s.counts[f] ?? 0
+                    return .init(value: f, word: f.label, count: n, spoken: "Show \(f.label.lowercased()), \(n)")
+                }, chosen: s.filter) { s.filter = $0 }
+                if s.hasDetailFilters {
+                    Button { s.clearFilters() } label: {
+                        HStack(spacing: 6) { Text(s.detailText); Image(systemName: "xmark").font(Theme.Icon.chevron) }
+                    }.buttonStyle(Act(height: 24, pad: 8)).help("Clear filters (⌃0)").accessibilityLabel("Clear filters").accessibilityValue(s.detailText)
+                }
+                Spacer(minLength: 8)
+                Segmented(options: [.init(value: ViewMode.one, word: "One", tip: "One photo (E)", spoken: "One photo"),
+                                    .init(value: .side, word: "Moment", tip: "The moment (C)", spoken: "The moment"),
+                                    .init(value: .grid, word: "All", tip: "All photos (G)", spoken: "All photos")],
+                          chosen: s.view) { if $0 == .side, s.compare == nil { s.openSide() } else { s.setView($0) } }
+                Spacer(minLength: 8)
+                HStack(spacing: 0) {
+                    SortMenu()
+                    ToolsMenu(t: s.tools)
+                    InfoButton(t: s.tools)
+                    IconButton("questionmark", "All keys", tip: "All keys (?)", style: Act(kind: .ghost, pad: 0)) { s.showHelp = true }
+                }.layoutPriority(1)
+            }.padding(.leading, s.fullScreen ? 12 : 80).padding(.trailing, 12).frame(height: 44)
+        }.frame(height: 44).background(Theme.surface).bottomLine()
     }
-    func tab(_ v: ViewMode, _ title: String, _ cap: String) -> some View {
-        Button { s.setView(v) } label: { ActionLabel(text: title, key: cap) }.buttonStyle(Quiet(on: s.view == v))
+}
+private struct InfoButton: View {
+    @ObservedObject var t: Tools
+    var body: some View {
+        Button("Info") { t.info.toggle() }.buttonStyle(Act(kind: .ghost, on: t.info)).fixedSize().help("Photo information (I)")
+            .accessibilityLabel("Photo information").accessibilityAddTraits(t.info ? .isSelected : [])
     }
 }
 
@@ -893,9 +910,6 @@ struct SortMenu: View {
             Picker("Sort by", selection: $s.sort) { ForEach(SortBy.allCases, id: \.self) { Text($0.label).tag($0) } }.pickerStyle(.inline)
             Picker("Sections in All", selection: $s.section) { ForEach(SectionBy.allCases, id: \.self) { Text($0.label).tag($0) } }.pickerStyle(.menu)
             Divider()
-            Picker("Marks", selection: $s.filter) {
-                ForEach(Filter.allCases, id: \.self) { f in Text(f.rawValue.capitalized).tag(f) }
-            }.pickerStyle(.menu)
             Picker("Show", selection: $s.typeFilter) { Text("Photos and videos").tag(TypeFilter.all); Text("Only photos").tag(TypeFilter.photo); Text("Only videos").tag(TypeFilter.video) }.pickerStyle(.menu)
             Picker("Stars", selection: $s.minStars) { Text("Any").tag(0); ForEach(1...5, id: \.self) { Text($0 == 5 ? "★★★★★" : String(repeating: "★", count: $0) + " and up").tag($0) } }.pickerStyle(.menu)
             if !s.albums.isEmpty { Picker("Album", selection: $s.albumFilter) { Text("Any").tag(String?.none); ForEach(s.albums, id: \.self) { Text($0).tag(String?.some($0)) } }.pickerStyle(.menu) }
@@ -903,144 +917,75 @@ struct SortMenu: View {
                 Divider()
                 Button("Clear filters") { s.clearFilters() }
             }
-        } label: {
-            Label(s.hasDetailFilters ? "Show: \(s.visible.count) of \(s.items.count)" :
-                "Show: \(s.filter.rawValue.capitalized) \(s.visible.count)", systemImage: "line.3.horizontal.decrease")
-                .font(.system(size: 12.5)).monospacedDigit().foregroundStyle(s.isFiltered ? Theme.star : Theme.textPrimary)
-        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        } label: { MenuLabel(text: "Filter") }
+            .menuStyle(.button).buttonStyle(Act.ghost).menuIndicator(.hidden).fixedSize().help("Sort and filter")
     }
 }
-struct SendPill: View {
+
+/// How many are kept and where they go. Opens the same choices as setup.
+struct PicksButton: View {
     @EnvironmentObject var s: Store
-    var status = false
-    private var anchor: SendAnchor { status ? .status : .top }
-    private var showing: Binding<Bool> {
-        Binding(get: { s.sendAnchor == anchor }, set: { value in
-            if value { s.sendAnchor = anchor }
-            else if s.sendAnchor == anchor { s.sendAnchor = nil }
-        })
-    }
     var body: some View {
-        Button { showing.wrappedValue.toggle() } label: {
-            HStack(spacing: 4) {
-                if !status, s.problems > 0 {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
-                    Text("\(s.problems) not sent")
+        let kept = s.counts[.picked] ?? 0
+        Button { s.showSend.toggle() } label: {
+            HStack(spacing: 8) {
+                if s.problems > 0 {
+                    HStack(spacing: 4) { WarnIcon(); Text("\(s.problems) \(s.problemWords.what)").type(Theme.label).foregroundStyle(Theme.warn) }.fixedSize()
                 }
-                Text(s.destinationLabel).lineLimit(1).truncationMode(.middle)
-                if status { Text("· \(s.counts[.picked] ?? 0) kept").foregroundStyle(Theme.pick).fixedSize() }
-            }.padding(.horizontal, 4).frame(minHeight: 28).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(Theme.textPrimary)
-            .font(status ? Theme.meta : Theme.body)
+                (Text("\(kept)").run(Theme.mono, Theme.pick) + Text(" kept").run(Theme.small, Theme.pick)).fixedSize()
+                AtMost(260) { Text(s.destinationLabel).type(Theme.small).foregroundStyle(Theme.text2).truncationMode(.middle) }
+            }
+        }.buttonStyle(Act(kind: .ghost, height: 24, pad: 8)).padding(.trailing, s.barsOn ? -8 : 0)
             .help("Picks folder \(s.destinationPath)")
-            .popover(isPresented: showing, arrowEdge: status ? .top : .bottom) {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let problem = s.bannerProblem { ProblemBanner(problem: problem) }
-                    else if let problem = s.problem, s.problems > 0 {
-                        HStack(spacing: 8) {
-                            Text("⚠ \(s.problems) not \(s.pastTense)").font(Theme.bodyStrong).foregroundStyle(Theme.warn)
-                            Spacer(minLength: 4)
-                            Button(problem.action) { s.resolve(problem) }.buttonStyle(Quiet())
-                        }
-                    }
-                    SendOptions()
-                    Divider()
-                    HStack(spacing: 8) {
-                        Button("Show in Finder") { s.revealDest() }.buttonStyle(Quiet())
-                        if let l = Store.lightroom { Button("Lightroom") { s.openPicks(in: l) }.buttonStyle(Quiet()) }
-                        if let p = Store.photoshop { Button("This photo in Photoshop") { s.openCurrent(in: p) }.buttonStyle(Quiet()) }
-                        Spacer(minLength: 0)
-                        Button("Put everything back") { showing.wrappedValue = false; s.putBack() }.buttonStyle(Quiet(tint: Theme.reject))
-                            .help("Every file goes back and every mark is cleared. Undo reverses it.")
-                    }
-                }.padding(16).frame(width: 620).background(Theme.surface)
-            }
-    }
-}
-
-struct BottomBar: View {
-    @EnvironmentObject var s: Store
-    var body: some View {
-        HStack(spacing: 12) {
-            if let c = s.current {
-                Info(item: c, zoom: s.zoom).layoutPriority(-1)
-                Spacer(minLength: 0)
-                Controls(item: c)
-                Spacer(minLength: 0)
-                AlbumMenu(item: c)
-            } else { Spacer() }
-            Button { s.showHelp = true } label: { ActionLabel(text: "Keys", key: "?") }.buttonStyle(Quiet())
-        }.padding(.horizontal, 16).frame(height: 52).background { Theme.chromeBlur }
-    }
-}
-struct Controls: View {
-    @EnvironmentObject var s: Store
-    @ObservedObject var item: Item
-    var body: some View {
-        HStack(spacing: 8) {
-            if s.view == .side {
-                control(s.downWord, "↓") { s.noneOfThese() }
-            } else {
-                control("Reject", s.view == .grid ? "X" : "↓") { s.decide(.reject, toggle: true) }
-            }
-            if s.view == .side {
-                control("Keep, stay", "↑") {
-                    if item.mark == .pick { s.clearMark() } else { s.keepAndStay() }
+            .accessibilityLabel("Picks folder")
+            .accessibilityValue("\(kept) kept, \(s.pastTense) to \(s.destinationName)" + (s.problems > 0 ? ", \(s.problems) \(s.problemWords.what)" : ""))
+            .overlay {
+                if s.guideStep == 3 {
+                    RoundedRectangle(cornerRadius: Theme.cornerControl).strokeBorder(Theme.focus, lineWidth: 2)
+                        .padding(.trailing, s.barsOn ? -8 : 0).allowsHitTesting(false)
                 }
-            } else {
-                control("Pick", s.view == .grid ? "P" : "↑") { s.decide(.pick, toggle: true) }
             }
-            if s.view == .grid { control("Open", "⏎") { s.openCurrentInOne() } }
-            else { control(s.enterWord, "⏎") { s.keepOnly() } }
-            Menu {
-                Button("Clear stars (0)") { s.rate(0) }
-                ForEach(1...5, id: \.self) { n in Button(Fmt.plural(n, "star")) { s.rate(n) } }
-            } label: {
-                Text(item.stars == 0 ? "Stars" : Fmt.plural(item.stars, "star"))
-                    .foregroundStyle(item.stars > 0 ? Theme.star : Theme.textSecondary)
-            }.menuStyle(.borderlessButton).fixedSize().frame(minHeight: 28).help("Rate from 1 to 5")
-        }.disabled(s.cardRemoved)
-    }
-    func control(_ word: String, _ cap: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { ActionLabel(text: word, key: cap, flash: s.flashedKey == cap) }.buttonStyle(Quiet())
+            .popover(isPresented: $s.showSend, arrowEdge: .top) {
+                PicksPopover()
+            }
     }
 }
-
-struct Info: View {
-    let item: Item
-    @ObservedObject var zoom: ZoomState
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(item.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                if item.hasRaw && item.files.count > 1 { Text("+ RAW").font(.system(size: 11)).foregroundStyle(Theme.textSecondary) }
-                if item.momentCount > 1 { Text("\(item.momentIndex + 1) of \(item.momentCount) in this moment").font(.system(size: 12)).foregroundStyle(Theme.textSecondary) }
-            }
-            Text(line).font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary).lineLimit(1).monospacedDigit()
-        }.frame(maxWidth: 300, alignment: .leading)
-    }
-    var line: String {
-        let m = item.meta; var t = [Fmt.time.string(from: m.date)]
-        if item.kind == .photo, zoom.mode == .pixels { t.append("100%") }
-        if let x = m.shutter, x > 0 { t.append(x >= 0.4 ? String(format: "%.1fs", x) : "1/\(Int((1 / x).rounded()))") }
-        if let x = m.f { t.append("f/" + String(format: "%g", (x * 10).rounded() / 10)) }
-        if let x = m.iso { t.append("ISO \(x)") }
-        if let x = m.focal { t.append("\(Int(x))mm") }
-        return t.joined(separator: "   ")
-    }
-}
-struct AlbumMenu: View {
+struct PicksPopover: View {
     @EnvironmentObject var s: Store
-    @ObservedObject var item: Item
     var body: some View {
-        Menu {
-            ForEach(Array(s.albums.enumerated()), id: \.element) { n, a in
-                Button { s.setAlbum(item.album == a ? nil : a) } label: { Text((item.album == a ? "✓ " : "") + a + (n < 9 ? "   ⌥\(n + 1)" : "")) }
+        // With every row showing it can be taller than a small screen leaves. Then it scrolls.
+        ViewThatFits(in: .vertical) { rows; ScrollView { rows } }.frame(maxHeight: 530).fixedSize(horizontal: false, vertical: true)
+            .frame(width: 440).background(Theme.surface).foregroundStyle(Theme.text)
+    }
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // With a banner up the problem is already on screen, action and all.
+            if s.problems > 0, let problem = s.problem, s.bannerProblem == nil {
+                HStack(spacing: 8) {
+                    WarnIcon()
+                    Text("\(s.problems) \(s.problemWords.what)").type(Theme.label).foregroundStyle(Theme.warn)
+                    Spacer(minLength: 0)
+                    Button(problem.action) { s.resolve(problem) }.buttonStyle(Act.panelPlain)
+                }
             }
-            if !s.albums.isEmpty { Divider() }
-            Button("New album…") { s.newAlbum() }
-        } label: { Label(item.album ?? "Album", systemImage: "rectangle.stack").font(.system(size: 12.5)) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().foregroundStyle(item.album == nil ? Theme.textSecondary : Theme.textPrimary).padding(.trailing, 8)
+            SendOptions()
+            Theme.line.frame(height: 1)
+            HStack(spacing: 0) {
+                Button("Show in Finder") { s.revealDest() }.buttonStyle(Act.panelGhost)
+                if let l = Store.lightroom { Button("Lightroom") { s.openPicks(in: l) }.buttonStyle(Act.panelGhost) }
+                if let p = Store.photoshop { Button("This photo in Photoshop") { s.openCurrent(in: p) }.buttonStyle(Act.panelGhost) }
+            }.fixedSize().padding(.leading, -12)
+            if s.canTrash {
+                Button(s.trashWord) { s.trashRejects() }.keyboardShortcut("t", modifiers: []).buttonStyle(Act.panelGhost).fixedSize().padding(.leading, -12)
+                    .help("Asks once. RAW, JPEG and sidecar files go together. ⌘Z brings them back.")
+            }
+            Theme.line.frame(height: 1)
+            HStack(spacing: 4) {
+                Button("Put everything back") { s.showSend = false; s.putBack() }.buttonStyle(Act.danger).fixedSize()
+                Text("Every file goes back and every mark is cleared. ⌘Z undoes it.").type(Theme.small).foregroundStyle(Theme.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }.padding(.leading, -12)
+        }.padding(16).frame(width: 440)
     }
 }
 
@@ -1050,9 +995,9 @@ struct Nothing: View {
     @EnvironmentObject var s: Store
     var body: some View {
         VStack(spacing: 12) {
-            Text("No photos match these filters").font(Theme.title)
-            Text(s.filterText).font(Theme.meta).foregroundStyle(Theme.textSecondary)
-            Button { s.clearFilters() } label: { ActionLabel(text: "Clear filters", key: "⌃0") }.buttonStyle(Quiet(big: true))
+            Text("No photos match these filters.").type(Theme.title)
+            Text(s.filterText).type(Theme.small).foregroundStyle(Theme.text2)
+            KeyButton("Clear filters", "⌃0", .panelPlain) { s.clearFilters() }
         }
     }
 }

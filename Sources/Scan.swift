@@ -14,37 +14,48 @@ enum Scanner {
         catch { return ScanResult(items: [], unsupported: [], unreadable: true) }
         var unsupported: [String] = []
         var groups: [String: [URL]] = [:]
+        var names: [String: [String]] = [:]         // everything that counts, by folder
         let rootPath = root.standardizedFileURL.path
         let en = fm.enumerator(at: URL(fileURLWithPath: rootPath), includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
         while let u = en?.nextObject() as? URL {
-            if skip.contains(u.path) { en?.skipDescendants(); continue }
+            if skip.contains(where: { $0 == u.path && Disk.sameFile($0, u.path) }) { en?.skipDescendants(); continue }
             let e = u.pathExtension.lowercased()
-            if FileTypes.unsupported.contains(e) { unsupported.append(u.path); continue }
+            if FileTypes.unsupported.contains(e) { unsupported.append(u.path); names[u.deletingLastPathComponent().path.exact, default: []].append(u.lastPathComponent); continue }
             guard FileTypes.photo.contains(e) || FileTypes.raw.contains(e) || FileTypes.video.contains(e) || FileTypes.sidecar.contains(e) else { continue }
-            groups[u.deletingPathExtension().path, default: []].append(u)
+            names[u.deletingLastPathComponent().path.exact, default: []].append(u.lastPathComponent)
+            if !FileTypes.sidecar.contains(e) { groups[u.deletingPathExtension().path, default: []].append(u) }
         }
         var bundles: [(files: [URL], kind: Kind)] = []
-        for (_, urls) in groups {
+        for urls in groups.values.flatMap(oneName) {
             func has(_ s: Set<String>) -> [URL] { urls.filter { s.contains($0.pathExtension.lowercased()) }.sorted { $0.path < $1.path } }
-            let photos = has(FileTypes.photo), raws = has(FileTypes.raw), side = has(FileTypes.sidecar)
+            let photos = has(FileTypes.photo), raws = has(FileTypes.raw)
             var videos = has(FileTypes.video)
-            if !raws.isEmpty, let main = photos.first(where: { ["jpg","jpeg","heic","heif","hif"].contains($0.pathExtension.lowercased()) }) {
-                bundles.append(([main] + raws + side, .photo))
-                for p in photos where p != main { bundles.append(([p], .photo)) }
+            if !raws.isEmpty, let k = photos.firstIndex(where: { ["jpg","jpeg","heic","heif","hif"].contains($0.pathExtension.lowercased()) }) {
+                bundles.append(([photos[k]] + raws, .photo))
+                for (i, p) in photos.enumerated() where i != k { bundles.append(([p], .photo)) }
             } else {
-                for (i, r) in raws.enumerated() { bundles.append(([r] + (i == 0 ? side : []), .photo)) }
+                for r in raws { bundles.append(([r], .photo)) }
                 for (i, p) in photos.enumerated() {
                     var f = [p]
                     if raws.isEmpty && i == 0 {
-                        f += side
                         // iPhone Live Photo: the little .mov travels with the picture.
-                        if p.pathExtension.lowercased() == "heic", let v = videos.first(where: { $0.pathExtension.lowercased() == "mov" }) { f.append(v); videos.removeAll { $0 == v } }
+                        if p.pathExtension.lowercased() == "heic", let v = videos.firstIndex(where: { $0.pathExtension.lowercased() == "mov" }) { f.append(videos.remove(at: v)) }
                     }
                     bundles.append((f, .photo))
                 }
             }
-            for (i, v) in videos.enumerated() { bundles.append(([v] + (i == 0 && photos.isEmpty && raws.isEmpty ? side : []), .video)) }
+            for v in videos { bundles.append(([v], .video)) }
         }
+        // Sidecars go to the one photo they can only belong to. The others are left out, and so left alone.
+        let near = names.mapValues { Family($0) }
+        for i in bundles.indices {
+            let dir = bundles[i].files[0].deletingLastPathComponent()
+            guard let own = near[dir.path.exact]?.sidecars(of: bundles[i].files.map(\.lastPathComponent)).own, !own.isEmpty else { continue }
+            bundles[i].files += own.map { dir.appendingPathComponent($0) }
+        }
+        // A disk can give out one name twice. Those are two photos all the same.
+        var times: [String: Int] = [:]
+        let base = URL(fileURLWithPath: rootPath), ids = bundles.map { b -> String in let k = Item.key(Item.path(b.files[0], in: base)), n = (times[k] ?? 0) + 1; times[k] = n; return n == 1 ? k : "\(k)//\(n)" }
         progress(0, bundles.count)
         var out = [Item?](repeating: nil, count: bundles.count)
         let lock = NSLock(); var n = 0
@@ -52,8 +63,9 @@ enum Scanner {
             autoreleasepool {
                 let b = bundles[i], main = b.files[0]
                 let inf = Engine.info(main.path)
-                let rel = String(main.path.dropFirst(rootPath.count + 1))
-                let item = Item(id: rel, files: b.files, kind: b.kind, meta: meta(main, b.kind, inf?.mtime ?? 0), stamp: "\(inf?.size ?? 0)-\(Int(inf?.mtime ?? 0))")
+                let item = Item(id: ids[i], files: b.files, kind: b.kind, meta: meta(main, b.kind, inf?.mtime ?? 0), stamp: "\(inf?.size ?? 0)-\(Int(inf?.mtime ?? 0))")
+                item.node = Disk.node(main.path)
+                for f in Family.media(b.files) { item.prints[f.path] = Disk.look(f.path) }
                 lock.lock(); out[i] = item; n += 1; let c = n; lock.unlock()
                 if c == bundles.count || c % 25 == 0 { progress(c, bundles.count) }
             }
@@ -61,6 +73,16 @@ enum Scanner {
         return ScanResult(items: out.compactMap { $0 }.sorted { $0.id < $1.id }, unsupported: unsupported)
     }
 
+    /// The files that have one name on their disk. Names that only look the same can be two there: K and the sign for kelvin. The disk is asked.
+    private static func oneName(_ urls: [URL]) -> [[URL]] {
+        func stem(_ u: URL) -> String { (u.path as NSString).deletingPathExtension }
+        if Set(urls.map { stem($0).exact }).count < 2 { return [urls] }
+        var out: [[URL]] = []
+        for u in urls {
+            if let k = out.firstIndex(where: { stem($0[0]).exact == stem(u).exact || Disk.sameFile(stem(u) + "." + $0[0].pathExtension, $0[0].path) }) { out[k].append(u) } else { out.append([u]) }
+        }
+        return out
+    }
     static func meta(_ u: URL, _ kind: Kind, _ mtime: Double) -> Meta {
         var m = Meta(date: Date(timeIntervalSince1970: mtime))
         if kind == .video {

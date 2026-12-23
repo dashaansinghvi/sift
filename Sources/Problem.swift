@@ -28,8 +28,8 @@ enum Problem: Equatable {
     func text(destination: URL, count: Int) -> String {
         let name = destination.lastPathComponent
         switch self {
-        case .unreadable: return "Sift isn't allowed to read this folder."
-        case .unwritable: return "Sift can't write to \(name). Choose another folder."
+        case .unreadable: return "\(Brand.name) isn't allowed to read this folder."
+        case .unwritable: return "\(Brand.name) can't write to \(name). Choose another folder."
         case .full:
             var ancestor = destination
             while ancestor.path != "/", !FileManager.default.fileExists(atPath: ancestor.path) {

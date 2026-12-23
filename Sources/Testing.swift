@@ -1,22 +1,22 @@
 import AppKit
 import SwiftUI
 
-/// `Sift --selftest <empty folder> <folder of JPGs> [mounted test card folder] [folder on another test disk]`
+/// `Sift --selftest <empty folder> <folder of JPGs> [mounted test card folder] [mounted test disk, for the real Trash]`
 enum SelfTest {
     static let on = Bundle.main.bundleIdentifier?.hasPrefix("local.sift.test") == true
-    /// What a test build put in its own bin: a folder in the temporary one.
+    /// What a test build put in its own bin.
     static var binned: [URL] = []
-    static func bin(_ u: URL) throws {
-        let to = FileManager.default.temporaryDirectory.appendingPathComponent("sift-test-bin/\(UUID().uuidString)/\(u.lastPathComponent)")
-        try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: u, to: to); binned.append(to)
-    }
     /// A test build never puts a question, a panel or another app on the screen.
     static func quiet(_ what: String) -> Bool { if on { print("not shown in a test: \(what)") }; return on }
     static var bad = 0
     static func ok(_ c: Bool, _ t: String) { print((c ? "ok    " : "FAIL  ") + t); if !c { bad += 1 } }
     static func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
-    static func settle(_ s: Store) { repeat { spin(0.05) } while s.pending > 0 }
+    static func settle(_ s: Store) {
+        repeat { spin(0.05) } while s.pending > 0
+        let n = s.items.filter { $0.problem != nil }.count      // after everything any test does, the count on screen is the truth
+        if s.problems != n { ok(false, "the count of problems is right (\(s.problems) shown, \(n) are)") }
+        if !honest(s) { ok(false, "All done is only said when it is true") }
+    }
     static func ls(_ u: URL) -> [String] { ((try? FileManager.default.subpathsOfDirectory(atPath: u.path)) ?? []).filter { !$0.hasSuffix(".DS_Store") }.sorted() }
     static func open(_ s: Store, _ u: URL) { var d = false; s.open(u) { d = true }; while !d { spin(0.02) } }
     static func press(_ s: Store, _ code: UInt16, shift: Bool = false) { _ = s.key(shift ? AppDelegate.digit(code) : "", code: code, cmd: false, shift: shift, alt: false) }
@@ -37,10 +37,64 @@ enum SelfTest {
         let names = try! fm.contentsOfDirectory(atPath: real.path).filter { $0.hasSuffix(".JPG") }.sorted().prefix(24)
         for n in names { try! fm.copyItem(at: real.appendingPathComponent(n), to: src.appendingPathComponent(n)) }
         try! Data("raw".utf8).write(to: src.appendingPathComponent((names.first! as NSString).deletingPathExtension + ".CR3"))
+        Engine.bin = { u in
+            let to = root.appendingPathComponent("bin/\(UUID().uuidString)")
+            try fm.createDirectory(at: to, withIntermediateDirectories: true)
+            try fm.moveItem(at: u, to: to.appendingPathComponent(u.lastPathComponent))
+            binned.append(u); return to.appendingPathComponent(u.lastPathComponent)
+        }
         let before = ls(src)
         let d = URL(fileURLWithPath: root.path + "/Trip picks")
-        guard on else { print("build with: ./build.sh test"); exit(2) }
-        for k in ["mode", "splitBy", "moveRejects", "startedOnce", "view", "advanceAfterRating"] { UserDefaults.standard.removeObject(forKey: k) }; UserDefaults.standard.set(true, forKey: "firstRunGuideDone")
+        guard Bundle.main.bundleIdentifier?.hasPrefix("local.sift.test") == true else { print("build with: ./build.sh test"); exit(2) }
+        func forget() {
+            for k in ["mode", "splitBy", "moveRejects", "startedOnce", "view", "advanceAfterRating", "barsHidden", "exposureMigration"] { UserDefaults.standard.removeObject(forKey: k) }
+            UserDefaults.standard.set(true, forKey: "firstRunGuideDone")
+        }
+        forget()
+        // SIFT_PART=core, compare, trash, safety, move, rules, names, twins or finish runs one part alone. Parts share nothing, so with a home each they can run side by side.
+        let part = ProcessInfo.processInfo.environment["SIFT_PART"]
+        let parts: [(String, () -> Void)] = [
+            ("compare", { compareTests(root.appendingPathComponent("compare"), real, Array(names), home.appendingPathComponent("compare")) }),
+            ("trash", { trashTests(root.appendingPathComponent("trash"), real, Array(names), home.appendingPathComponent("trash"), disk: a.last.flatMap { a.count > a.firstIndex(of: "--selftest")! + 4 ? URL(fileURLWithPath: $0) : nil }) }),
+            ("safety", { safetyTests(root.appendingPathComponent("safety"), real, Array(names), home.appendingPathComponent("safety")) }),
+            ("move", { moveTests(root.appendingPathComponent("move"), real, Array(names), home.appendingPathComponent("move")) }),
+            ("rules", { rulesTests(root.appendingPathComponent("rules"), real, Array(names), home.appendingPathComponent("rules")) }),
+            ("names", { namesTests(root.appendingPathComponent("names"), real, Array(names), home.appendingPathComponent("names")) }),
+            ("twins", { twinsTests(root.appendingPathComponent("twins"), real, Array(names), home.appendingPathComponent("twins")) }),
+            ("finish", { finishTests(root.appendingPathComponent("finish"), real, Array(names), home.appendingPathComponent("finish")) })
+        ]
+        if let part, part != "core" {
+            Fonts.register()
+            for p in parts where p.0 == part { p.1() }
+            print(bad == 0 ? "ALL PASSED" : "\(bad) FAILED"); exit(bad == 0 ? 0 : 1)
+        }
+
+        // The look: fonts, words and layout rules that need no photos.
+        Fonts.register()
+        ok(Fonts.missing.isEmpty, "the five font files are in the app and resolve by name \(Fonts.missing.sorted())")
+        for (name, size, style) in [("InstrumentSansDisplay-SemiBold", 34, Theme.display), ("InstrumentSans-SemiBold", 22, Theme.title), ("InstrumentSans-SemiBold", 13, Theme.labelStrong),
+                                    ("InstrumentSans-Medium", 13, Theme.label), ("InstrumentSans-Regular", 13, Theme.body), ("InstrumentSans-Regular", 12, Theme.small)] as [(String, CGFloat, Theme.Style)] {
+            let f = CTFontCreateWithName(name as CFString, size, nil)
+            var space = CTFontGetGlyphWithName(f, "space" as CFString), wide = CGSize.zero
+            CTFontGetAdvancesForGlyphs(f, .horizontal, &space, &wide, 1)
+            ok(wide.width + style.tracking >= size * 0.245, String(format: "words stay apart in %@ at %.0f points: the space is %.1f wide", name, size, wide.width + style.tracking))
+        }
+        ok(Fmt.span(Fmt.exif.date(from: "2026:06:04 10:00:00")!, Fmt.exif.date(from: "2026:06:05 10:00:00")!).hasPrefix("4 to 5 "), "two days of one month are written once")
+        let line = FitLine.Fit(sizes: [100, 40, 20, 150, 200].map { CGSize(width: $0, height: 16) }, steps: [3, -3, 9, 2, 1]) // position, short position, dots, file, camera
+        ok([494, 493, 286, 285, 128, 127, 10].map { FitLine.step(line, in: $0) } == [0, 1, 1, 2, 2, 3, 3], "short of room, the status line drops camera data, then the file, then the long position")
+        ok(FitLine.length(line, 3) == 68 && !FitLine.shown(-3, at: 2) && FitLine.shown(9, at: 3), "the short position comes in last, the dots always stay")
+        for (n, size) in [(1, CGSize(width: 1416, height: 744)), (2, CGSize(width: 1416, height: 744)), (3, CGSize(width: 1416, height: 744)), (4, CGSize(width: 1156, height: 444))] {
+            for more in [false, true] {
+                let boxes = Packing([1.5, 0.67, 1.5, 1.0].prefix(n).map { $0 }, in: size, fill: false, more: more).boxes
+                let rows = Dictionary(grouping: boxes) { $0.midY.rounded() }.values.map { $0.sorted { $0.minX < $1.minX } }
+                let gaps = rows.flatMap { r in zip(r, r.dropFirst()).map { $1.minX - $0.maxX } }
+                let room = size.height - Packing.barRow - (more ? Packing.moreRow : 0)
+                ok(boxes.count == n && gaps.allSatisfy { abs($0 - 12) < 0.01 }
+                   && rows.allSatisfy { abs($0[0].minX - (size.width - $0.last!.maxX)) < 0.01 }
+                   && boxes.allSatisfy { $0.minX > -0.01 && $0.minY > -0.01 && $0.maxX < size.width + 0.01 && $0.maxY < room + 0.01 },
+                   "\(n) photo\(n == 1 ? "" : "s")\(more ? " and more" : ""): 12 between neighbours, rows centred, all inside with room for the green bar")
+            }
+        }
 
         var s = Store(home: home); var asked = 0; s.askRestored = { asked = $0; return true }
         open(s, src)
@@ -49,6 +103,13 @@ enum SelfTest {
         ok(s.mode == .copy, "copy is the default"); ok(s.dest.path == d.path, "default folder name")
         press(s, 36); ok(s.stage == .cull && s.view == .side, "Enter starts, whole moment on screen"); s.setView(.one)
         let first = s.current!
+        ok(!s.barsHidden && s.barsOn, "the bars are shown from the start")
+        press(s, 48); ok(s.barsHidden && !s.barsOn && Store(home: home).barsHidden, "Tab hides the bars, and that is remembered")
+        s.setView(.grid); ok(s.barsOn, "All always has its bar"); s.setView(.one)
+        key(s, "b"); ok(!s.barsHidden && s.barsOn, "B shows them again")
+        key(s, "e"); key(s, "w"); ok(s.lastAction.isEmpty && s.toast?.text.contains("Exposure") != true && s.tools.clipping, "E and W show no message on a new Mac")
+        key(s, "w")
+        ok(s.destinationLabel == "Copy to Trip picks", "the status line says how and where (\(s.destinationLabel))")
         press(s, 126); settle(s)
         ok(first.mark == .pick && s.current!.id != first.id, "up picks and moves on")
         ok(ls(d).count == 2, "pick copied with its RAW: \(ls(d))"); ok(ls(src) == before, "originals untouched by copy")
@@ -111,6 +172,7 @@ enum SelfTest {
         let y = s.items.first { $0.mark == .none && $0.files.count == 1 && $0.id != x.id }!
         s.dest = locked; s.finished = false; s.currentID = y.id; s.decide(.pick); settle(s)
         ok(y.problem != nil && y.mark == .pick, "can't write: mark kept, shown as not sent")
+        ok(s.sendState == .problem && s.finishTitle == "2 photos with a problem." && s.problems == 2, "can't write: the finish title says so (\(s.finishTitle))")
         ok(s.bannerProblem != nil && s.hasBanner, "can't write: a banner is up")
         s.dismissedProblem = s.problem
         ok(s.bannerProblem == nil && !s.hasBanner && s.problem != nil && s.problems > 0,
@@ -253,10 +315,13 @@ enum SelfTest {
         key(keys, "p"); settle(keys)
         ok(selected.mark == .pick && keys.deliveredCount == 1 && ls(keyDest) == [selected.name],
            "One: P picks and queues an actual copy")
+        ok(keys.lastAction == "Kept" && keys.chipMark == .pick, "One: the chip says Kept (\(keys.lastAction))")
+        ok(keys.noticeIsNewest, "the copy notice came after the chip, so it is the one shown")
         ok(keys.toast?.reveal == true && keys.toast?.text.contains(keyDest.lastPathComponent) == true,
            "the first successful pick identifies its folder and offers Show")
         key(keys, "p", ctrl: true)
         ok(keys.filter == .picked && keys.visible.map(\.id) == [selected.id], "Control-P filters to picks without changing marks")
+        ok(keys.filterText == "Kept" && Filter.allCases.map(\.label) == ["All", "Left", "Kept", "Dropped"], "the filters are named All, Left, Kept, Dropped")
         key(keys, "3", ctrl: true)
         ok(keys.minStars == 3 && keys.visible.isEmpty, "Control-3 applies a minimum rating")
         key(keys, "0", ctrl: true)
@@ -370,8 +435,8 @@ enum SelfTest {
         pulse = glow.pulseID; key(glow, "x")
         let onX = glow.current!
         ok(onX !== lead2 && onX.moment == lead2.moment && screen.photos.contains { $0.item === onX } && glow.positionText == glow.position(of: onX)
-           && glow.decidedIDs == [lead2.id] && glow.pulseID == pulse && glow.chipMark == nil,
-           "Moment: X moves the ring at once; the rejected tile leaves with its own red edge, no status pulse")
+           && glow.decidedIDs == [lead2.id] && glow.pulseID == pulse && glow.chipMark == .reject,
+           "Moment: X moves the ring at once; the dropped tile leaves with its own red edge, a red chip and no status pulse")
         key(glow, "x")
         ok(onX.mark == .reject && glow.current !== onX, "Moment: a second X at once rejects the ringed photo")
         spin(0.5)
@@ -383,20 +448,26 @@ enum SelfTest {
         ok(glow.pulseID != pulse && glow.pulseMark == .pick && glow.chipMark == .pick, "Moment: Return pulses green off the new photos")
         let stays = glow.current!; pulse = glow.pulseID
         press(glow, 126)
-        ok(stays.mark == .pick && glow.current?.moment == stays.moment && glow.decidedIDs == [stays.id] && glow.pulseID == pulse && glow.chipMark == nil
+        ok(stays.mark == .pick && glow.current?.moment == stays.moment && glow.decidedIDs == [stays.id] && glow.pulseID == pulse && glow.chipMark == .pick
            && screen.photos.contains { $0.item === stays }, "Moment: Up flashes the photo it keeps, which stays on stage")
         press(glow, 125)
         ok(glow.current?.moment != stays.moment && glow.pulseID != pulse && glow.chipMark == .reject && shows(glow.sidePage.map(\.id)),
            "Moment: Down swaps moments at once and pulses red off the new photos")
         key(glow, "z", cmd: true)
-        ok(glow.chipMark == nil, "Undo clears the chip badge")
+        ok(glow.chipMark == nil, "Undo clears the chip colour")
         screen.window.contentView = nil
         settle(glow)
 
         // Finish: showing the picks is the default, editing elsewhere never is.
         ok(glow.finishAction == .left(glow.counts[.left]!), "with photos left, Return on the finish screen goes through them")
+        ok(glow.finishTitle == "End of the list." && !glow.finishSummary.contains("min"), "with photos left: End of the list, and no 0 min (\(glow.finishSummary))")
         for i in glow.items where i.mark == .none { glow.finished = false; glow.currentID = i.id; glow.decide(.reject) }
         settle(glow)
+        ok(glow.sendState == .sent && glow.finishTitle == "All done.", "all decided and copied: All done")
+        glow.testTransferDelay = 0.3
+        let late = glow.items.first { $0.mark == .reject }!; glow.finished = false; glow.currentID = late.id; glow.decide(.pick)
+        ok(glow.finishTitle.hasPrefix("Copying ") && glow.finishTitle.hasSuffix(" of \(glow.counts[.picked]!)."), "while a copy runs the title is not All done (\(glow.finishTitle))")
+        glow.testTransferDelay = 0; settle(glow)
         ok(glow.finishAction == .show, "all decided with picks: Return shows them in Finder")
         for i in glow.items where i.mark == .pick { glow.finished = false; glow.currentID = i.id; glow.decide(.reject) }
         settle(glow)
@@ -410,11 +481,13 @@ enum SelfTest {
         try! fm.copyItem(at: real.appendingPathComponent(names[0]), to: single.appendingPathComponent("IMG_1.JPG"))
         let one = Store(home: home); open(one, single); if one.stage == .setup { one.start() }
         one.setView(.side)
-        ok(one.loneMoment && one.downWord == "Reject" && one.enterWord == "Keep", "one-photo moment: the words are Reject and Keep")
+        ok(one.loneMoment && one.downWord == "Drop" && one.enterWord == "Keep", "one-photo moment: the words are Drop and Keep")
         press(one, 36); settle(one)
         ok(one.lastAction == "Kept 1 photo", "one-photo moment: the chip says Kept 1 photo (\(one.lastAction))")
         ok(one.downWord == "Next", "a kept lone photo is not offered for rejection by Down")
         one.closeSession(); while one.stage != .welcome { spin(0.02) }
+
+        if part == nil { for p in parts { forget(); p.1() }; forget() }
 
         if let index = a.firstIndex(of: "--selftest"), a.indices.contains(index + 3) {
             let card = URL(fileURLWithPath: a[index + 3])
@@ -432,6 +505,8 @@ enum SelfTest {
             ok(cardStore.dest.lastPathComponent == "Picks" &&
                cardStore.dest.deletingLastPathComponent().lastPathComponent.hasPrefix("Shoot "),
                "new card setup chooses the named shoot’s Picks folder")
+            ok(cardStore.destinationLabel.hasPrefix("Copy to Shoot ") && cardStore.destinationLabel.hasSuffix("/Picks"),
+               "a card's Picks folder is named with its shoot (\(cardStore.destinationLabel))")
             ok(Store.shootDestination("Weekend", pictures: root)?.path == root.appendingPathComponent("Weekend/Picks").path,
                "shoot name sets the nested picks path without touching Pictures")
             if cardStore.stage == .setup { cardStore.start() }
@@ -444,7 +519,7 @@ enum SelfTest {
                 cardStore.decide(.pick)
                 cardStore.decide(.reject)
                 settle(cardStore)
-                ok(pick.sent?.mode == .copy && ls(dest) == [pick.name] && ls(card) == originals, "pick copies off the card and reject leaves the original")
+                ok(pick.sent?.mode == .copy && ls(dest) == [pick.name] && ls(card) == originals, "pick copies off the card and reject leaves the original \(ls(dest))")
                 cardStore.undo(); cardStore.undo(); settle(cardStore)
                 ok(ls(dest).isEmpty && ls(card) == originals, "undo removes the copied pick and all card originals remain")
                 ok(originalBytes == originals.compactMap { try? Data(contentsOf: card.appendingPathComponent($0)) },
@@ -453,7 +528,6 @@ enum SelfTest {
                 ok(false, "the test card must have at least two files")
             }
         }
-        safetyTests(root.appendingPathComponent("safety"), real, Array(names), home)
         print(bad == 0 ? "ALL PASSED" : "\(bad) FAILED"); exit(bad == 0 ? 0 : 1)
     }
 }
@@ -499,7 +573,7 @@ enum Shot {
             case "slow": if test { s.testTransferDelay = Double(v) ?? 0 }
             case "holdflash": if test { s.testHold = Double(v) }
             case "dismiss": if test { s.dismissedProblem = s.problem }
-            case "wake": s.wake(6)
+            case "bars": if test { s.barsHidden = v == "off" }
             case "onboarding": s.showGuide()
             case "retry": s.resync(again: true)
             case "state":

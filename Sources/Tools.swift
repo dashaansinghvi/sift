@@ -222,33 +222,34 @@ struct InfoPanel: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text(item.name).font(.system(size: 14, weight: .semibold)).lineLimit(1).textSelection(.enabled)
-                    Spacer()
-                    Button { s.tools.info = false } label: { ActionLabel(text: "Close", key: "I") }.buttonStyle(Quiet())
+                HStack(spacing: 8) {
+                    Text(item.name).type(Theme.mono).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    Spacer(minLength: 0)
+                    IconButton("xmark", "Close information", tip: "Close (I)") { s.tools.info = false }
                 }
                 if let h = m.hist { HistogramView(h: h) }
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 8) {
                     ForEach(m.lines) { l in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(l.id).foregroundStyle(Theme.textSecondary).frame(width: 92, alignment: .leading)
-                            Text(l.value).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        }.font(.system(size: 12.5))
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(l.id).type(Theme.small).foregroundStyle(Theme.text2).frame(width: 96, alignment: .leading)
+                            Text(l.value).type(Theme.mono).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 HStack(spacing: 8) {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }.buttonStyle(Quiet())
-                    if let p = m.place { Button("Map") { if let u = URL(string: "https://maps.apple.com/?ll=\(p.latitude),\(p.longitude)&q=Photo") { NSWorkspace.shared.open(u) } }.buttonStyle(Quiet()) }
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }.buttonStyle(Act.plain)
+                    if let p = m.place { Button("Map") { if let u = URL(string: "https://maps.apple.com/?ll=\(p.latitude),\(p.longitude)&q=Photo") { NSWorkspace.shared.open(u) } }.buttonStyle(Act.plain) }
                 }
-            }.padding(16).padding(.top, s.view == .grid ? 0 : 48)
-        }.frame(width: 292).background(Theme.surface, ignoresSafeAreaEdges: []).clipped()
+            }.padding(16)
+        }.frame(width: 280).background(Theme.surface, ignoresSafeAreaEdges: []).clipped()
+            .overlay(alignment: .leading) { Theme.line.frame(width: 1) }
             .onAppear { m.load(item) }.onChange(of: item.id) { _, _ in m.load(item) }
     }
 }
 struct HistogramView: View {
     let h: Pixels.Histogram
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             Canvas { c, z in
                 func shape(_ v: [Float]) -> Path {
                     var p = Path(); p.move(to: CGPoint(x: 0, y: z.height))
@@ -257,12 +258,13 @@ struct HistogramView: View {
                 }
                 c.blendMode = .screen
                 c.fill(shape(h.r), with: .color(Theme.histogramRed)); c.fill(shape(h.g), with: .color(Theme.histogramGreen)); c.fill(shape(h.b), with: .color(Theme.histogramBlue))
-            }.frame(height: 84).background(Theme.canvas).clipShape(RoundedRectangle(cornerRadius: 5))
+            }.frame(height: 84).background(Theme.bg).clipShape(RoundedRectangle(cornerRadius: Theme.corner))
+                .accessibilityLabel("Histogram")
             HStack {
-                Text("Pure black \(pc(h.lost))").foregroundStyle(h.lost > 0.02 ? Theme.clippingBlue : Theme.textSecondary)
+                Text("Black \(pc(h.lost))").foregroundStyle(h.lost > 0.02 ? Theme.clippingBlue : Theme.text2)
                 Spacer()
-                Text("Pure white \(pc(h.blown))").foregroundStyle(h.blown > 0.02 ? Theme.reject : Theme.textSecondary)
-            }.font(.system(size: 11.5)).monospacedDigit()
+                Text("White \(pc(h.blown))").foregroundStyle(h.blown > 0.02 ? Theme.drop : Theme.text2)
+            }.type(Theme.mono)
         }
     }
     func pc(_ v: Double) -> String { v > 0 && v < 0.01 ? "under 1%" : "\(Int((v * 100).rounded()))%" }
@@ -280,7 +282,7 @@ struct ToolsMenu: View {
             Toggle("Blown whites and lost blacks  (W)", isOn: $t.clipping)
             Toggle("What is in focus  (S)", isOn: $t.focus)
             if t.any { Divider(); Button("Turn all off") { t.off() } }
-        } label: { Label("Checks", systemImage: "grid").font(Theme.body).foregroundStyle(t.any ? Theme.star : Theme.textPrimary) }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Grids, crop preview, exposure and focus checks")
+        } label: { MenuLabel(text: "Checks", dot: t.any) }
+            .menuStyle(.button).buttonStyle(Act.ghost).menuIndicator(.hidden).fixedSize().help("Grids, crop preview, exposure and focus checks")
     }
 }

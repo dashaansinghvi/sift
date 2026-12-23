@@ -3,6 +3,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = SiftApp.shared
     func applicationDidFinishLaunching(_ n: Notification) {
+        Fonts.register()
         if let s = NSScreen.main { Loader.shared.screenPixels = min(4096, max(s.frame.width, s.frame.height) * s.backingScaleFactor) }
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let s = self?.store, NSApp.modalWindow == nil, !(e.window?.firstResponder is NSText), e.window?.isSheet != true, e.window is NSPanel == false else { return e }
@@ -12,14 +13,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ? digit : (e.charactersIgnoringModifiers ?? "").lowercased()
             return s.key(chars, code: e.keyCode, cmd: f.contains(.command), shift: f.contains(.shift), alt: f.contains(.option), ctrl: f.contains(.control), held: e.isARepeat) ? nil : e
         }
-        NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged]) { [weak self] e in self?.store.wake(); return e }
         // An empty toolbar makes the title area as tall as our top bar, so the window buttons line up with it.
-        DispatchQueue.main.async { if let w = NSApp.windows.first { w.acceptsMouseMovedEvents = true; w.toolbar = NSToolbar(); w.toolbarStyle = .unified; w.titlebarSeparatorStyle = .none } }
+        DispatchQueue.main.async { if let w = NSApp.windows.first { w.toolbar = NSToolbar(); w.toolbarStyle = .unified; w.titlebarSeparatorStyle = .none } }
         _ = Access.full     // the first look also puts Sift in the Full Disk Access list
         // In full screen the empty toolbar would only take space from the photo.
         let c = NotificationCenter.default
-        c.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: nil, queue: .main) { n in (n.object as? NSWindow)?.toolbar?.isVisible = false }
-        c.addObserver(forName: NSWindow.didExitFullScreenNotification, object: nil, queue: .main) { n in (n.object as? NSWindow)?.toolbar?.isVisible = true }
+        c.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: nil, queue: .main) { [store] n in (n.object as? NSWindow)?.toolbar?.isVisible = false; store.fullScreen = true }
+        c.addObserver(forName: NSWindow.didExitFullScreenNotification, object: nil, queue: .main) { [store] n in (n.object as? NSWindow)?.toolbar?.isVisible = true; store.fullScreen = false }
         Shot.runIfAsked(store)
     }
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -55,7 +55,7 @@ struct SiftApp: App {
     static let shared = Store(home: ProcessInfo.processInfo.environment["SIFT_HOME"].map { URL(fileURLWithPath: $0) })
     @ObservedObject private var store = SiftApp.shared
     var body: some Scene {
-        Window("Sift", id: "main") { Root().environmentObject(store) }
+        Window(Brand.name, id: "main") { Root().environmentObject(store) }
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1440, height: 900)
             .commands {
                 CommandGroup(replacing: .newItem) { Button("Open Folder…") { store.chooseFolder() }.keyboardShortcut("o") }

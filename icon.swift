@@ -8,6 +8,6 @@ for (n, px) in [("16x16",16),("16x16@2x",32),("32x32",32),("32x32@2x",64),("128x
     func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ rad: CGFloat, _ c: NSColor) { c.setFill(); NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: rad, yRadius: rad).fill() }
     box(100, 100, 824, 824, 186, NSColor(white: 0.11, alpha: 1))
     box(190, 330, 190, 300, 26, NSColor(white: 0.36, alpha: 1)); box(644, 330, 190, 300, 26, NSColor(white: 0.36, alpha: 1))
-    box(402, 392, 220, 346, 28, NSColor(white: 0.96, alpha: 1)); box(402, 300, 220, 34, 17, NSColor(red: 0.42, green: 0.80, blue: 0.52, alpha: 1))
+    box(402, 392, 220, 346, 28, NSColor(white: 0.96, alpha: 1)); box(402, 300, 220, 34, 17, NSColor(srgbRed: 0.3725, green: 0.8157, blue: 0.5412, alpha: 1))
     try! r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/icon_\(n).png"))
 }
