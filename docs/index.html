@@ -306,8 +306,8 @@
     <p class="lead">Photos taken within two seconds are shown together, so you decide once.</p>
     <figure class="screen">
       <picture>
-        <source media="(max-width: 699px)" srcset="img/moment-tall-700.webp 700w, img/moment-tall-1196.webp 1196w" sizes="calc(100vw - 40px)" width="1196" height="2408">
-        <img src="img/moment-1280.webp" srcset="img/moment-1280.webp 1280w, img/moment-2560.webp 2560w" sizes="(min-width: 1464px) 1320px, 90vw" width="1280" height="600" loading="lazy" decoding="async" alt="The app showing the three photos of one burst together: a surfer under the lip of a green wave.">
+        <source media="(max-width: 699px)" srcset="img/moment-tall-700.webp 700w, img/moment-tall-1196.webp 1196w" sizes="calc(100vw - 40px)" width="1196" height="2406">
+        <img src="img/moment-1280.webp" srcset="img/moment-1280.webp 1280w, img/moment-2560.webp 2560w" sizes="(min-width: 1464px) 1320px, 90vw" width="1280" height="600" loading="lazy" decoding="async" alt="The app showing the three photos of one burst together: a surfer on a green wave. Keys below: None of these, Only this one, Keep and stay.">
       </picture>
     </figure>
     <p class="mono spec">Reads RAW, RAW+JPEG pairs, HEIC and video.</p>
@@ -320,9 +320,9 @@
       <p class="lead">Down drops the burst. Return keeps the frame you are on.</p>
     </div>
     <figure class="screen shots" role="img" aria-label="The app showing one burst of three photos. The middle one is selected.">
-      <img class="shot-before" src="img/keys-before-976.webp" srcset="img/keys-before-976.webp 976w, img/keys-before-1952.webp 1952w" sizes="(min-width: 1464px) 1320px, 90vw" width="976" height="320" loading="lazy" decoding="async" alt="">
-      <img class="shot-dropped" src="img/keys-down-976.webp" srcset="img/keys-down-976.webp 976w, img/keys-down-1952.webp 1952w" sizes="(min-width: 1464px) 1320px, 90vw" width="976" height="320" loading="lazy" decoding="async" alt="">
-      <img class="shot-kept" src="img/keys-return-976.webp" srcset="img/keys-return-976.webp 976w, img/keys-return-1952.webp 1952w" sizes="(min-width: 1464px) 1320px, 90vw" width="976" height="320" loading="lazy" decoding="async" alt="">
+      <img class="shot-before" src="img/keys-before-992.webp" srcset="img/keys-before-992.webp 992w, img/keys-before-1984.webp 1984w" sizes="(min-width: 1464px) 1320px, 90vw" width="992" height="232" loading="lazy" decoding="async" alt="">
+      <img class="shot-dropped" src="img/keys-down-992.webp" srcset="img/keys-down-992.webp 992w, img/keys-down-1984.webp 1984w" sizes="(min-width: 1464px) 1320px, 90vw" width="992" height="232" loading="lazy" decoding="async" alt="">
+      <img class="shot-kept" src="img/keys-return-992.webp" srcset="img/keys-return-992.webp 992w, img/keys-return-1984.webp 1984w" sizes="(min-width: 1464px) 1320px, 90vw" width="992" height="232" loading="lazy" decoding="async" alt="">
     </figure>
     <div class="demo">
       <p class="mono result" id="keys-result" role="status" aria-live="polite">Press a key.</p>
@@ -333,13 +333,22 @@
     </div>
   </section>
 
-  <!-- 2c. centred -->
+  <!-- 2c. compare -->
+  <section class="wrap feature feature-a">
+    <h2>Compare any photos.</h2>
+    <p class="lead">V pins one and the arrows change the other. In All, choose up to four and press C.</p>
+    <figure class="screen">
+      <img src="img/compare-1280.webp" srcset="img/compare-1280.webp 1280w, img/compare-2560.webp 2560w" sizes="(min-width: 1464px) 1320px, 90vw" width="1280" height="600" loading="lazy" decoding="async" alt="The app with one photo pinned on the left and a photo from another burst next to it.">
+    </figure>
+  </section>
+
+  <!-- 2d. centred -->
   <section class="wrap feature feature-c">
     <figure class="screen">
-      <img src="img/done-760.webp" srcset="img/done-760.webp 760w, img/done-1520.webp 1520w" sizes="(min-width: 840px) 760px, calc(100vw - 40px)" width="760" height="485" loading="lazy" decoding="async" alt="The app's All done panel: 2 picks in the folder Honolulu Surf picks. Copies sent. Originals stayed in place.">
+      <img src="img/done-760.webp" srcset="img/done-760.webp 760w, img/done-1520.webp 1520w" sizes="(min-width: 840px) 760px, calc(100vw - 40px)" width="760" height="485" loading="lazy" decoding="async" alt="The app's last screen: All done. 2 kept, 7 dropped. 2 picks in the folder Honolulu Surf picks. Copies sent. Originals stayed in place. T moves the 7 dropped photos to the Trash.">
     </figure>
     <h2>Originals stay where they are.</h2>
-    <p class="lead">By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac.</p>
+    <p class="lead">By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac. When you are done, T moves the dropped photos to the Trash. The app asks first.</p>
   </section>
 
   <!-- 3. open it the first time -->
@@ -485,8 +494,8 @@
   const after = { down: "dropped", return: "kept" };
   const states = {
     before: ["Press a key.", "The app showing one burst of three photos. The middle one is selected."],
-    dropped: ["Dropped 3", "The same burst after Down: all three photos are dimmed and marked as dropped."],
-    kept: ["Kept 1, dropped 2", "The same burst after Return: the middle photo is kept. The other two are dimmed and marked as dropped."]
+    dropped: ["Dropped 3", "The same burst after Down: all three photos are dimmed, so they are dropped."],
+    kept: ["Kept 1, dropped 2", "The same burst after Return: the middle photo is kept and has a green bar. The other two are dimmed, so they are dropped."]
   };
   let near = false;
   function cap(which) { return $(".key", keys.find((b) => b.dataset.key === which)); }
