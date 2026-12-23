@@ -23,7 +23,7 @@ Down drops the whole burst. Return keeps the frame you are on and drops the rest
 
 ## Compare any photos.
 
-V pins one and the arrows change the other. In All, choose up to four and press C.
+V pins one and the arrows change the other. In All, choose two to four and press C.
 
 Every other key and view is in [docs/tutorial.md](docs/tutorial.md).
 
@@ -31,7 +31,7 @@ Every other key and view is in [docs/tutorial.md](docs/tutorial.md).
 
 By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac.
 
-When you are done, T moves the dropped photos to the Trash. The app asks first, and Command-Z brings them back while the folder is open.
+Want the dropped photos gone? T moves them to the Trash. The app asks first, and Command-Z brings them back while the folder is open.
 
 ## Open it the first time.
 

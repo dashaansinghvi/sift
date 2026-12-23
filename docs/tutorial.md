@@ -58,7 +58,7 @@ What Sift reads:
 
 Your first local folder (and every new camera card) opens on a short **Setup** card showing how many photos, videos, and moments were found, where picks will go, and whether picks are copied or moved. Press `Return` or click **Start** to begin.
 
-After that first local folder, later local folders skip Setup and open straight into culling with your last settings. You can change the picks folder, Copy or Move, what happens to dropped photos, and subfolder sorting any time in the picks panel: click **0 kept · Copy to ...** at the bottom right.
+After that first local folder, later local folders skip Setup and open straight into culling with your last settings. You can change the picks folder, Copy or Move, what happens to dropped photos, and subfolder sorting any time in the picks panel: click **0 kept Copy to ...** at the bottom right.
 
 On your very first run, Sift shows a 3-step guide for moments, the five keys, and the picks folder. Step through with `→`, try `↓` or `Return` on step 2, or skip with `Esc`. You can replay it later from **Help > Show the guide again** or inside `?`.
 
