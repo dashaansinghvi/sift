@@ -99,6 +99,7 @@ final class Store: ObservableObject {
     private var pace: [Double] = [], elapsed = 0.0, lastDecision: Date?
     /// Asked when photos Sift had moved are found back in their folder. True means start fresh.
     var askRestored: (Int) -> Bool = { n in
+        if SelfTest.quiet("photos are back") { return false }
         let a = NSAlert(); a.messageText = "\(Fmt.plural(n, "photo is", "photos are")) back in this folder"
         a.informativeText = "You put back what Sift had moved out. Start fresh, or keep your earlier choices? Keeping them moves the photos out again."
         a.addButton(withTitle: "Start fresh"); a.addButton(withTitle: "Keep my choices")
@@ -127,6 +128,7 @@ final class Store: ObservableObject {
     private var cardVolume: URL?
     private var cardUUID: String?
     var testTransferDelay = 0.0
+    private var left: [String] = []
     private let engineQ = DispatchQueue(label: "sift.files", qos: .userInitiated)
     private var saveWork: DispatchWorkItem?
     private var scanID: UUID?
@@ -381,12 +383,12 @@ final class Store: ObservableObject {
             let it = Item(id: id, files: r.files.map { URL(fileURLWithPath: $0) }, kind: r.kind, meta: r.meta, stamp: r.stamp)
             it.mark = r.mark; it.stars = r.stars; it.album = r.album
             guard let w = want(it), w.mode == .move else { continue }
-            let sent = it.files.compactMap { f -> SentFile? in
+            let own = Engine.own(it.files), sent = own.compactMap { f -> SentFile? in
                 let to = w.folder + "/" + f.lastPathComponent
                 guard !FileManager.default.fileExists(atPath: f.path), let i = Engine.info(to) else { return nil }
                 return SentFile(from: f.path, to: to, size: i.size, mtime: i.mtime, adopted: false)
             }
-            guard sent.count == it.files.count, "\(sent[0].size)-\(Int(sent[0].mtime))" == r.stamp else { continue }
+            guard sent.count == own.count, "\(sent[0].size)-\(Int(sent[0].mtime))" == r.stamp else { continue }
             it.sent = Delivery(mode: .move, folder: w.folder, files: sent)
             items.append(it); byID[id] = it; stale[id] = nil
         }
@@ -436,10 +438,12 @@ final class Store: ObservableObject {
         filter = .all; typeFilter = .all; minStars = 0; albumFilter = nil; stage = .welcome; loadRecents(); resetWelcomeSelection()
     }
     func chooseFolder() {
+        if SelfTest.quiet("choose a folder") { return }
         let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.prompt = "Open"; p.message = "Choose a folder or a camera card"
         if p.runModal() == .OK, let u = p.url { open(u) }
     }
     func chooseDest() -> URL? {
+        if SelfTest.quiet("choose a picks folder") { return nil }
         let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
         p.prompt = "Use this folder"; p.message = "Where should your picks go?"; p.directoryURL = dest.deletingLastPathComponent()
         guard p.runModal() == .OK, let u = p.url?.standardizedFileURL else { return nil }
@@ -739,6 +743,7 @@ final class Store: ObservableObject {
         setAlbum(current?.album == albums[n] ? nil : albums[n]); if let a = current?.album { say("In \(a)") }
     }
     func newAlbum() {
+        if SelfTest.quiet("new album") { return }
         let a = NSAlert(); a.messageText = "New album"; a.informativeText = "For example Portraits, Food, For Instagram."
         a.addButton(withTitle: "Add"); a.addButton(withTitle: "Cancel")
         let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24)); a.accessoryView = f; a.window.initialFirstResponder = f
@@ -830,7 +835,7 @@ final class Store: ObservableObject {
                 return i.sent
             }
             if delay > 0 { Thread.sleep(forTimeInterval: delay) }
-            let (now, err) = Engine.reconcile(files: i.files, have: have, want: w)
+            let (now, err, left) = Engine.reconcile(files: i.files, have: have, want: w)
             DispatchQueue.main.sync {
                 if i.sent != now { i.sent = now }
                 if !self.hadFirstPick, i.mark == .pick, let now, let w,
@@ -841,7 +846,12 @@ final class Store: ObservableObject {
                 self.pending -= 1
                 if self.fileJobs[i.id] == 1 { self.fileJobs[i.id] = nil }
                 else { self.fileJobs[i.id, default: 1] -= 1 }
-                if self.pending == 0 { self.transferName = nil }
+                self.left += left
+                if self.pending == 0 {
+                    self.transferName = nil
+                    // Files that stayed where they are, said once when all is done.
+                    if let first = self.left.first { self.say(first + "." + (self.left.count > 1 ? " \(Fmt.plural(self.left.count - 1, "more file")) stayed too." : ""), long: true); self.left = [] }
+                }
                 self.deliveryProblems[i.id] = err.map(Problem.init)
                 if err != nil { self.dismissedProblem = nil }
                 self.problems = self.items.filter { $0.problem != nil }.count
@@ -893,7 +903,7 @@ final class Store: ObservableObject {
             do { try fm.createDirectory(at: dest, withIntermediateDirectories: true) }
             catch { say(Problem(error).text(destination: dest, count: 0), bad: true); return }
         }
-        NSWorkspace.shared.open(dest)
+        if !SelfTest.quiet("Finder") { NSWorkspace.shared.open(dest) }
     }
     static let editors: [(String, URL)] = ["com.adobe.lightroomCC", "com.adobe.LightroomClassicCC7", "com.adobe.Photoshop", "com.apple.Photos"].compactMap { id in
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { ($0.deletingPathExtension().lastPathComponent, $0) }
@@ -909,11 +919,13 @@ final class Store: ObservableObject {
     /// Photoshop gets the one photo on screen, never the whole set.
     func openCurrent(in app: URL) { if let c = current { launch([c.mark == .pick ? c.sent?.files.first.map { URL(fileURLWithPath: $0.to) } ?? c.url : c.url], app) } }
     private func launch(_ urls: [URL], _ app: URL) {
+        if SelfTest.quiet("another app") { return }
         NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: .init()) { _, e in if let e { DispatchQueue.main.async { self.say(e.localizedDescription, bad: true) } } }
     }
     func airDrop() {
         let urls = pickedFiles
         guard !urls.isEmpty else { say("Pick something first"); return }
+        if SelfTest.quiet("AirDrop") { return }
         guard let s = NSSharingService(named: .sendViaAirDrop), s.canPerform(withItems: urls) else { say("AirDrop is off or not available", bad: true); return }
         s.perform(withItems: urls)
     }

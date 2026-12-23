@@ -33,7 +33,7 @@ If `Sift.app` is in `/Applications`:
 xattr -dr com.apple.quarantine /Applications/Sift.app
 ```
 
-> The prebuilt zip is for Apple Silicon Macs (`arm64`). Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.1 or later. So far 1.0.1 is tested only on macOS 27, so please report it if it does not open on your Mac.
+> The prebuilt zip is for Apple Silicon Macs (`arm64`). Needs macOS 14 Sonoma or later. Release 1.0 only opened on macOS 27; use 1.0.2 or later. So far it is tested only on macOS 27, so please report it if it does not open on your Mac.
 
 ## 2. Open a folder
 
@@ -130,14 +130,14 @@ Click **Change…** in Setup or the **Picks → ...** popover to pick another de
 
 **Copy vs Move:**
 - **Copy** (default) copies picks and their RAW/sidecar/Live Photo companions to the picks folder and leaves originals untouched.
-- **Move** moves the original files into the picks folder (instant on the same volume; verified copy then delete across volumes). Rejects stay put unless you turn on **Move rejects**, which sends them to `<Folder name> rejected`.
+- **Move** moves the original files into the picks folder (instant on the same volume; to another disk, Sift copies the file, compares the copy with the original byte by byte, then puts the original in the Trash of the old disk). If the original changed meanwhile, or its disk has no Trash, it stays and Sift says so. A sidecar file that two photos share stays where it is. Rejects stay put unless you turn on **Move rejects**, which sends them to `<Folder name> rejected`.
 - You can switch destination, Copy/Move, Move rejects, or subfolder sorting mid-session from the **Picks → ...** pill. Sift re-files earlier picks to match.
 
 **Camera cards:**
 Sift treats any mounted volume with a real `DCIM` folder as a camera card. Plugging in a card does **not** launch Sift on its own; open Sift and the card shows up at the top of the Welcome list. Cards always run in Copy-only mode so nothing on the card is moved or deleted, and using a card never changes your Copy/Move preference for normal folders on your Mac. If you unplug the card mid-session, Sift puts up a warning banner and pauses decisions until the card is plugged back in.
 
 **File safety (`Sources/Engine.swift`):**
-`Engine.swift` is the only file in Sift that writes, moves, or trashes photos. It never overwrites an existing different file (it appends ` 2`, ` 3`, sharing one suffix across a RAW + JPEG pair). If an identical file is already in the picks folder in Copy mode, Sift adopts it without duplicating and never removes it later. Copies write to a hidden `.part` file, check the byte size matches, and only then rename into place. Unpicking a copied photo moves only Sift's untouched copy to the **Bin (Trash)**, and only while the original still exists and you have not edited the copy. Choosing **Put everything back** in the **Picks → ...** popover (or right-clicking a recent folder on Welcome) returns every file and clears all marks; one `⌘Z` reverses it.
+`Engine.swift` is the only file in Sift that writes, moves, or trashes photos. It never overwrites an existing different file (it appends ` 2`, ` 3`, sharing one suffix across a RAW + JPEG pair). If an identical file is already in the picks folder in Copy mode, Sift adopts it without duplicating and never removes it later. Copies write to a hidden file of Sift's own, check that it is complete, and only then rename it into place. Unpicking a copied photo moves Sift's copy to the **Bin (Trash)** only while it is byte for byte the same as the original. An edited copy, or the last one left, stays. Choosing **Put everything back** in the **Picks → ...** popover (or right-clicking a recent folder on Welcome) returns every file and clears all marks; one `⌘Z` reverses it.
 
 ## 8. Reopening a folder
 
@@ -159,7 +159,7 @@ Reopening a folder brings back your marks, stars, albums, destination settings, 
 - **"The card was removed":** plug the camera card back in to keep going.
 - **Missing videos:** Sift skips formats macOS cannot play natively (`avi`, `mts`, `m2ts`, `mkv`, `crm`, `braw`, `wmv`, `webm`) and reports how many were left out.
 - **Folder access asks again after rebuilding from source:** ad-hoc builds via `./build.sh` get a new signature each time, resetting macOS folder permissions.
-- **Sift 1.0 will not launch on macOS 14 to 26:** that release was built for macOS 27 only. Download 1.0.1 or later.
+- **Sift 1.0 will not launch on macOS 14 to 26:** that release was built for macOS 27 only. Download 1.0.2 or later.
 
 ## 10. How to send feedback
 

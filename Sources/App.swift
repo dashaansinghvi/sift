@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum Access {
     /// True once the user has switched Sift on under Full Disk Access.
     static var full: Bool { (try? FileHandle(forReadingFrom: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db")))?.closeFile() != nil }
-    static func openSettings() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!) }
+    static func openSettings() { if SelfTest.quiet("System Settings") { return }; NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!) }
 }
 
 @main struct Main {

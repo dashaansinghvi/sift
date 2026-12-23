@@ -1,8 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// `Sift --selftest <empty folder> <folder of JPGs> [mounted test card folder]`
+/// `Sift --selftest <empty folder> <folder of JPGs> [mounted test card folder] [folder on another test disk]`
 enum SelfTest {
+    static let on = Bundle.main.bundleIdentifier?.hasPrefix("local.sift.test") == true
+    /// What a test build put in its own bin: a folder in the temporary one.
+    static var binned: [URL] = []
+    static func bin(_ u: URL) throws {
+        let to = FileManager.default.temporaryDirectory.appendingPathComponent("sift-test-bin/\(UUID().uuidString)/\(u.lastPathComponent)")
+        try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: u, to: to); binned.append(to)
+    }
+    /// A test build never puts a question, a panel or another app on the screen.
+    static func quiet(_ what: String) -> Bool { if on { print("not shown in a test: \(what)") }; return on }
     static var bad = 0
     static func ok(_ c: Bool, _ t: String) { print((c ? "ok    " : "FAIL  ") + t); if !c { bad += 1 } }
     static func spin(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
@@ -29,7 +39,7 @@ enum SelfTest {
         try! Data("raw".utf8).write(to: src.appendingPathComponent((names.first! as NSString).deletingPathExtension + ".CR3"))
         let before = ls(src)
         let d = URL(fileURLWithPath: root.path + "/Trip picks")
-        guard Bundle.main.bundleIdentifier == "local.sift.test" else { print("build with: ./build.sh test"); exit(2) }
+        guard on else { print("build with: ./build.sh test"); exit(2) }
         for k in ["mode", "splitBy", "moveRejects", "startedOnce", "view", "advanceAfterRating"] { UserDefaults.standard.removeObject(forKey: k) }; UserDefaults.standard.set(true, forKey: "firstRunGuideDone")
 
         var s = Store(home: home); var asked = 0; s.askRestored = { asked = $0; return true }
@@ -443,6 +453,7 @@ enum SelfTest {
                 ok(false, "the test card must have at least two files")
             }
         }
+        safetyTests(root.appendingPathComponent("safety"), real, Array(names), home)
         print(bad == 0 ? "ALL PASSED" : "\(bad) FAILED"); exit(bad == 0 ? 0 : 1)
     }
 }

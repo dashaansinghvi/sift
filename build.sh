@@ -24,7 +24,7 @@ cat > "$A/Contents/Info.plist" <<P
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Sift</string><key>CFBundleIdentifier</key><string>$BID</string>
 <key>CFBundleExecutable</key><string>Sift</string><key>CFBundleIconFile</key><string>Sift</string>
-<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0.1</string><key>CFBundleVersion</key><string>2</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0.2</string><key>CFBundleVersion</key><string>3</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSDesktopFolderUsageDescription</key><string>To show the photos in your folder and put your picks next to it.</string>
