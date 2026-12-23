@@ -129,6 +129,8 @@ final class Store: ObservableObject {
     private var cardUUID: String?
     var testTransferDelay = 0.0
     private var left: [String] = []
+    /// Every photo and video this folder is known to have had, by path without its ending: who could share a sidecar.
+    private var family: [String: Set<String>] = [:]
     private let engineQ = DispatchQueue(label: "sift.files", qos: .userInitiated)
     private var saveWork: DispatchWorkItem?
     private var scanID: UUID?
@@ -254,7 +256,7 @@ final class Store: ObservableObject {
         if let d = Self.shootDestination(name, pictures: pictures) { dest = d }
     }
     static func defaultDest(_ src: URL) -> URL {
-        let onMac = Engine.sameVolume(src, FileManager.default.homeDirectoryForCurrentUser)
+        let onMac = Engine.sameDisk(src, FileManager.default.homeDirectoryForCurrentUser)
         let parent = src.deletingLastPathComponent()
         if onMac, FileManager.default.isWritableFile(atPath: parent.path) { return parent.appendingPathComponent(src.lastPathComponent + " picks") }
         // A card or outside disk: picks land on the Mac, where the editing happens.
@@ -316,25 +318,31 @@ final class Store: ObservableObject {
             return
         }
         var all = r.items, restored: [Item] = [], lost = 0
+        family = [:]
+        for p in r.items.flatMap({ $0.files.map(\.path) }) + r.unsupported + (old?.records.values.flatMap(\.files) ?? []) where Engine.isMedia(p) { family[Engine.stem(p), default: []].insert(p) }
         let seen = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for (id, rec) in old?.records ?? [:] {
             if let it = seen[id] {
                 guard it.stamp == rec.stamp else { continue }   // same name, different photo (card was reused)
                 it.mark = rec.mark; it.stars = rec.stars; it.album = rec.album
-                if rec.sent?.mode == .move { restored.append(it) }      // the user put it back by hand
+                if let s = rec.sent, s.mode == .move {
+                    let out = s.files.filter { Engine.there($0.to) && !Engine.there($0.from) }
+                    if !out.isEmpty { all.removeAll { $0 === it }; all.append(half(it, it.files + out.map { URL(fileURLWithPath: $0.from) }, Delivery(mode: .move, folder: s.folder, files: out))) }
+                    if s.files[0].from == rec.files[0] { restored.append(all.last { $0.id == id }!) }      // the user put it back by hand
+                }
                 else {
                     it.sent = rec.sent
-                    if it.mark == .pick, let f = rec.sent?.files.first, !FileManager.default.fileExists(atPath: f.to) { it.problem = Self.gone(it); deliveryProblems[it.id] = .missing; lost += 1 }
+                    if it.mark == .pick, let f = rec.sent?.files.first, !Engine.there(f.to) { it.problem = Self.gone(it); deliveryProblems[it.id] = .missing; lost += 1 }
                 }
-            } else if let s = rec.sent, s.mode == .move, let f = s.files.first, FileManager.default.fileExists(atPath: f.to) {
+            } else if let s = rec.sent, s.mode == .move, let f = s.files.first, Engine.there(f.to) {
                 let it = Item(id: id, files: rec.files.map { URL(fileURLWithPath: $0) }, kind: rec.kind, meta: rec.meta, stamp: rec.stamp)
                 it.mark = rec.mark; it.stars = rec.stars; it.album = rec.album; it.sent = s
-                all.append(it)
+                add(it, to: &all, old)
             } else { stale[id] = rec; if rec.sent?.mode == .move { lost += 1 } }
         }
         guard !all.isEmpty else {
             stage = .welcome
-            say(r.unsupported > 0 ? "Only video types this Mac can't play were found there" : "No photos or videos in that folder", bad: true); return
+            say(!r.unsupported.isEmpty ? "Only video types this Mac can't play were found there" : "No photos or videos in that folder", bad: true); return
         }
         Scanner.assignMoments(all)
         items = all; byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -348,13 +356,15 @@ final class Store: ObservableObject {
             mode = SendMode(rawValue: d.string(forKey: "mode") ?? "") ?? .copy
             splitBy = SplitBy(rawValue: d.string(forKey: "splitBy") ?? "") ?? .none
             moveRejects = d.bool(forKey: "moveRejects"); albums = []; sort = .time; section = .scene
+            if !Engine.sameDisk(src, dest) { mode = .copy }
+            if !Engine.sameDisk(src, rejectsFolder) { moveRejects = false }
         }
         multiDay = Set(all.map(\.dayKey)).count > 1; momentTotal = Set(all.map(\.moment)).count
-        findStrays()
+        findStrays(old)
         if copyOnly { mode = .copy; moveRejects = false }
         recompute()
         currentID = old?.current.flatMap { byID[$0]?.id } ?? visible.first?.id
-        if r.unsupported > 0 { say("\(Fmt.plural(r.unsupported, "video")) of a type this Mac can't play was left out") }
+        if !r.unsupported.isEmpty { say("\(Fmt.plural(r.unsupported.count, "video")) of a type this Mac can't play was left out") }
         problems = items.filter { $0.problem != nil }.count
         if old != nil {
             stage = .cull
@@ -378,26 +388,44 @@ final class Store: ObservableObject {
     }
     static func gone(_ i: Item) -> String { "\(i.name) is no longer in the picks folder" }
     /// If the Mac stopped in the middle of a move, the file is in the picks folder but nobody wrote that down. Find it again.
-    private func findStrays() {
+    private func findStrays(_ old: SessionFile?) {
         for (id, r) in stale where r.sent == nil && r.mark != .none {
             let it = Item(id: id, files: r.files.map { URL(fileURLWithPath: $0) }, kind: r.kind, meta: r.meta, stamp: r.stamp)
             it.mark = r.mark; it.stars = r.stars; it.album = r.album
             guard let w = want(it), w.mode == .move else { continue }
-            let own = Engine.own(it.files), sent = own.compactMap { f -> SentFile? in
+            let sent = it.files.compactMap { f -> SentFile? in
                 let to = w.folder + "/" + f.lastPathComponent
-                guard !FileManager.default.fileExists(atPath: f.path), let i = Engine.info(to) else { return nil }
+                guard !Engine.there(f.path), let i = Engine.info(to) else { return nil }
                 return SentFile(from: f.path, to: to, size: i.size, mtime: i.mtime, adopted: false)
             }
-            guard sent.count == own.count, "\(sent[0].size)-\(Int(sent[0].mtime))" == r.stamp else { continue }
+            guard let main = sent.first, main.from == r.files[0], "\(main.size)-\(Int(main.mtime))" == r.stamp else { continue }
             it.sent = Delivery(mode: .move, folder: w.folder, files: sent)
-            items.append(it); byID[id] = it; stale[id] = nil
+            add(it, to: &items, old); byID[id] = it; stale[id] = nil
         }
+        byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         Scanner.assignMoments(items)
     }
+    /// A photo that is out, from the session. A file of it that is still here is not a photo of its own.
+    private func add(_ it: Item, to all: inout [Item], _ old: SessionFile?) {
+        let mine = Set(it.files.map(\.path))
+        all.removeAll { old?.records[$0.id] == nil && mine.isSuperset(of: $0.files.map(\.path)) }
+        all.append(it)
+        // Out only in part: Sift was stopped between two files of one photo.
+        if let s = it.sent, let f = Engine.own(it.files, family[Engine.stem(it.files[0].path)] ?? []).first(where: { u in !s.files.contains { $0.from == u.path } && Engine.there(u.path) }) {
+            trouble(it, "\(f.lastPathComponent) did not move with \(it.name).")
+        }
+    }
+    /// The photo is home, but not all of its files are.
+    private func half(_ i: Item, _ files: [URL], _ sent: Delivery) -> Item {
+        let it = Item(id: i.id, files: files, kind: i.kind, meta: i.meta, stamp: i.stamp)
+        it.mark = i.mark; it.stars = i.stars; it.album = i.album; it.sent = sent
+        trouble(it, "\(URL(fileURLWithPath: sent.files[0].to).lastPathComponent) is still in \(URL(fileURLWithPath: sent.folder).lastPathComponent).")
+        return it
+    }
+    private func trouble(_ i: Item, _ text: String) { i.problem = text; deliveryProblems[i.id] = .other(text) }
     func start() {
         let d = UserDefaults.standard
         d.set(true, forKey: "startedOnce"); d.set(splitBy.rawValue, forKey: "splitBy")
-        if !copyOnly { d.set(moveRejects, forKey: "moveRejects"); d.set(mode.rawValue, forKey: "mode") }
         stage = .cull; save(); wake(4)
         if !d.bool(forKey: "firstRunGuideDone") { showGuide() }
         updateVideo()
@@ -448,7 +476,7 @@ final class Store: ObservableObject {
         p.prompt = "Use this folder"; p.message = "Where should your picks go?"; p.directoryURL = dest.deletingLastPathComponent()
         guard p.runModal() == .OK, let u = p.url?.standardizedFileURL else { return nil }
         if u.path == source.path { say("Picks need a different folder from the photos", bad: true); return nil }
-        if let volume = cardVolume, Engine.sameVolume(u, volume) {
+        if let volume = cardVolume, Engine.sameDisk(u, volume) {
             say("Choose a picks folder off the camera card", bad: true)
             return nil
         }
@@ -816,7 +844,7 @@ final class Store: ObservableObject {
         }
         return Want(mode: mode, folder: f.path)
     }
-    func sync(_ i: Item) {
+    func sync(_ i: Item, again: Bool = false) {
         let w = want(i)
         if copyOnly, i.sent?.mode == .move {
             let problem = "\(i.name) was moved in an earlier session. Sift left its delivered file in place."
@@ -828,14 +856,15 @@ final class Store: ObservableObject {
         guard w != nil || i.sent != nil || fileJobs[i.id] != nil || i.problem != nil else { return }
         pending += 1
         fileJobs[i.id, default: 0] += 1
-        let delay = testTransferDelay
+        let delay = testTransferDelay, rejected = i.mark == .reject
         engineQ.async {
-            let have = DispatchQueue.main.sync {
+            let (have, again, known) = DispatchQueue.main.sync {
                 if w != nil && i.mark == .pick { self.transferName = i.name }
-                return i.sent
+                return (i.sent, again || i.problem != nil, self.family[Engine.stem(i.files[0].path)] ?? [])
             }
             if delay > 0 { Thread.sleep(forTimeInterval: delay) }
-            let (now, err, left) = Engine.reconcile(files: i.files, have: have, want: w)
+            var (now, err, left) = Engine.reconcile(files: i.files, known: known, have: have, want: w, again: again)
+            if err is Engine.OtherDisk, rejected { err = EngineError(text: Self.rejectsStay) }
             DispatchQueue.main.sync {
                 if i.sent != now { i.sent = now }
                 if !self.hadFirstPick, i.mark == .pick, let now, let w,
@@ -863,15 +892,20 @@ final class Store: ObservableObject {
         guard !cardRemoved else { return }
         for i in items {
             let w = want(i)
-            if again, let s = i.sent, !(copyOnly && s.mode == .move), let f = s.files.first, !FileManager.default.fileExists(atPath: f.to) { i.sent = nil }
             if w == nil && i.sent == nil && i.problem == nil && fileJobs[i.id] == nil { continue }
-            if fileJobs[i.id] == nil, let w, let s = i.sent, w.mode == s.mode, w.folder == s.folder { continue }
-            sync(i)
+            if fileJobs[i.id] == nil, let w, let s = i.sent, w.mode == s.mode, w.folder == s.folder, !again || (i.problem == nil && s.whole) { continue }
+            sync(i, again: again)
         }
     }
+    static let rejectsStay = "Rejected photos can only move on the same disk. Choose Leave rejects."
     /// Changing where or how picks go also re-files what was already picked, so the folder always matches the screen.
     func changeSending(dest d: URL? = nil, mode m: SendMode? = nil, split s: SplitBy? = nil, moveRejects r: Bool? = nil) {
         guard !cardRemoved else { return }
+        if !copyOnly {      // Move works inside one disk only. Said here, before anything changes.
+            let was = dest; dest = d ?? dest; let picks = Engine.sameDisk(source, dest), rejects = Engine.sameDisk(source, rejectsFolder); dest = was
+            if (m ?? mode) == .move, !picks, d != nil || m != nil || s != nil { say(Engine.OtherDisk().localizedDescription, bad: true); return }
+            if r ?? (d != nil && moveRejects), !rejects { say(Self.rejectsStay, bad: true); return }
+        }
         if let d, d != dest {
             if toast?.text.contains(destinationPath) == true { toast = nil }
             for (id, problem) in deliveryProblems where problem == .unwritable || problem == .full {
@@ -883,8 +917,7 @@ final class Store: ObservableObject {
         let defaults = UserDefaults.standard
         defaults.set(splitBy.rawValue, forKey: "splitBy")
         if !copyOnly {
-            if let m { mode = m }; if let r { moveRejects = r }
-            defaults.set(mode.rawValue, forKey: "mode"); defaults.set(moveRejects, forKey: "moveRejects")
+            if let m { mode = m; defaults.set(m.rawValue, forKey: "mode") }; if let r { moveRejects = r; defaults.set(r, forKey: "moveRejects") }
         }
         guard stage == .cull else { return }
         resync(); save()

@@ -3,46 +3,62 @@ import Foundation
 struct EngineError: LocalizedError { let text: String; var errorDescription: String? { text } }
 
 /// The only code that touches files. Rules it never breaks:
-/// 1. Nothing is ever overwritten. 2. Nothing is deleted but a copy made in the same step: a copy the user takes back goes to the Bin,
-///    and only while it holds the same as the original. An original that moved to another disk goes to the Bin of the old one.
-/// 3. A file shows up in the destination only when it is complete. 4. A half-done step is rolled back.
-/// 5. A sidecar that could belong to a second photo never moves. What was left where it is, is said.
+/// 1. Nothing is ever overwritten. 2. Move works inside one disk only, as a rename: the system never copies and deletes for us.
+/// 3. Nothing is deleted but our own hidden half copy. A copy the user takes back goes to the Bin, and only while it holds the same as the original.
+/// 4. A file shows up in the destination only when it is complete. 5. A half-done step is rolled back; what could not go back stays written down.
+/// 6. A sidecar that could belong to a second photo never moves. What was left where it is, is said.
 enum Engine {
     static let fm = FileManager.default
     /// Puts a file in the Bin. A test build has a bin of its own and can not reach the real one.
     static var bin: (URL) throws -> Void = SelfTest.on ? SelfTest.bin : { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    /// For the self-test: called between two files of one photo.
+    static var halfway: (() -> Void)?
+    struct OtherDisk: LocalizedError { var errorDescription: String? { "Move works only on the same disk. Use Copy." } }
 
+    /// Never follows a link, like everything here: a link is copied, moved and compared as a link.
     static func info(_ path: String) -> (size: Int64, mtime: Double)? {
         guard let a = try? fm.attributesOfItem(atPath: path) else { return nil }
         return ((a[.size] as? NSNumber)?.int64Value ?? 0, (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
     }
+    static func there(_ path: String) -> Bool { info(path) != nil }
 
     /// Brings one item from where it is to where it should be. Returns the new state, the error if it stopped part way, and what was left behind.
-    static func reconcile(files: [URL], have: Delivery?, want: Want?) -> (Delivery?, Error?, [String]) {
-        if let h = have, let w = want, h.mode == w.mode, h.folder == w.folder { return (have, nil, []) }
-        if have == nil && want == nil { return (nil, nil, []) }
+    /// `known`: the other photos and videos this folder had under the same name. `again`: something was wrong, so look at every file.
+    static func reconcile(files: [URL], known: Set<String> = [], have: Delivery?, want: Want?, again: Bool = false) -> (Delivery?, Error?, [String]) {
         var left: [String] = []
-        do { if let h = have { left = try undo(h) } } catch { return (have, error, []) }
+        let own = want?.mode == .move ? own(files, known.union(namesakes(files))) : files
+        if let h = have {
+            if let w = want, h.mode == w.mode, h.folder == w.folder, !again || (h.whole && h.covers(own)) { return (h, nil, []) }
+            let u = undo(h, again: again); left = u.left
+            if let e = u.error { return (u.rest, e, left) }
+        }
         guard let w = want else { return (nil, nil, left) }
-        let own = w.mode == .move ? own(files) : files
-        for f in files where !own.contains(f) { left.append("\(f.lastPathComponent) stays where it is: another photo has the same name") }
-        do { return (try send(own, w), nil, left) } catch { return (nil, error, left) }
+        let s = send(own, w); left += s.left
+        if s.error == nil { for f in files where !own.contains(f) { left.append("\(f.lastPathComponent) stays where it is: another photo has the same name") } }
+        return (s.now, s.error, left)
     }
 
-    /// The files without a sidecar that could also belong to another photo: IMG_1.xmp next to IMG_1.JPG and IMG_1.PNG.
-    static func own(_ files: [URL]) -> [URL] {
-        func side(_ u: URL) -> Bool { FileTypes.sidecar.contains(u.pathExtension.lowercased()) }
-        guard files.contains(where: side), let names = try? fm.contentsOfDirectory(atPath: files[0].deletingLastPathComponent().path) else { return files }
-        let mine = Set(files.map(\.lastPathComponent)), stem = files[0].deletingPathExtension().lastPathComponent.lowercased()
-        let other = names.contains { n in
-            let u = URL(fileURLWithPath: n), e = u.pathExtension.lowercased()
-            return u.deletingPathExtension().lastPathComponent.lowercased() == stem && !mine.contains(n) && (FileTypes.photo.contains(e) || FileTypes.raw.contains(e) || FileTypes.video.contains(e))
-        }
-        return other ? files.filter { !side($0) } : files
+    static func stem(_ path: String) -> String { (path as NSString).deletingPathExtension.lowercased() }
+    static func isMedia(_ path: String) -> Bool {
+        let e = (path as NSString).pathExtension.lowercased()
+        return FileTypes.photo.contains(e) || FileTypes.raw.contains(e) || FileTypes.video.contains(e) || FileTypes.unsupported.contains(e)
+    }
+    private static func isSidecar(_ u: URL) -> Bool { FileTypes.sidecar.contains(u.pathExtension.lowercased()) }
+    /// What is in the folder under the same name right now, for a photo that came later.
+    private static func namesakes(_ files: [URL]) -> [String] {
+        guard files.contains(where: isSidecar) else { return [] }
+        let dir = files[0].deletingLastPathComponent().path, s = stem(files[0].path)
+        return ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).map { dir + "/" + $0 }.filter { isMedia($0) && stem($0) == s }
+    }
+    /// The files without a sidecar that could also belong to another photo: IMG_1.xmp when there is an IMG_1.JPG and an IMG_1.PNG.
+    static func own(_ files: [URL], _ known: Set<String>) -> [URL] {
+        known.isSubset(of: files.map(\.path)) ? files : files.filter { !isSidecar($0) }
     }
 
     /// The same to the last byte. In big pieces: FileManager's own compare takes twenty times as long. A read that fails is a no.
     static func same(_ a: String, _ b: String) -> Bool {
+        let la = try? fm.destinationOfSymbolicLink(atPath: a), lb = try? fm.destinationOfSymbolicLink(atPath: b)
+        if la != nil || lb != nil { return la == lb }
         guard let n = info(a)?.size, n == info(b)?.size, let x = FileHandle(forReadingAtPath: a), let y = FileHandle(forReadingAtPath: b) else { return false }
         var seen: Int64 = 0, end = false
         while !end {
@@ -55,115 +71,151 @@ enum Engine {
         return seen == n
     }
 
+    // MARK: one file
+
+    private static func locked(_ u: URL) -> Bool { var s = stat(); return lstat(u.path, &s) == 0 && s.st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE) != 0 }
+    /// Why a file can not leave its folder, if that is the reason.
+    private static func stuck(_ u: URL) -> EngineError? {
+        let n = u.lastPathComponent, d = u.deletingLastPathComponent()
+        if locked(u) { return EngineError(text: "\(n) is locked, so it stays in \(d.lastPathComponent). Unlock it in Finder, then try again.") }
+        return fm.isWritableFile(atPath: d.path) ? nil : EngineError(text: "Sift can't change the folder \(d.lastPathComponent), so \(n) stays there.")
+    }
+    /// Gives a file another place on the same disk, in one step with the system. Fails when the name is taken or on another disk, also behind a link.
+    private static func rename(_ a: URL, to b: URL) throws {
+        if renamex_np(a.path, b.path, UInt32(RENAME_EXCL)) == 0 { return }
+        var e = errno
+        if e == ENOTSUP || e == EINVAL {    // ExFAT and some network disks: take the free name with an empty file first, then put the photo on it
+            let h = Darwin.open(b.path, O_CREAT | O_EXCL | O_WRONLY, 0o644); e = errno
+            if h >= 0 {
+                var mine = stat(), now = stat(); fstat(h, &mine); Darwin.close(h)
+                func empty() -> Bool { lstat(b.path, &now) == 0 && now.st_ino == mine.st_ino && now.st_size == 0 }
+                if empty() { if Darwin.rename(a.path, b.path) == 0 { return }; e = errno } else { e = EEXIST }
+                if empty() { unlink(b.path) }
+            }
+        }
+        if e == EXDEV { throw OtherDisk() }
+        if e == EEXIST { throw EngineError(text: "\(b.lastPathComponent) is already in \(b.deletingLastPathComponent().lastPathComponent)") }
+        if [EPERM, EACCES, EROFS].contains(e), let s = stuck(a) { throw s }
+        throw NSError(domain: NSPOSIXErrorDomain, code: Int(e))
+    }
     /// A copy under a hidden name no other file has, then its real name. `exact` compares every byte.
     private static func copy(_ src: URL, to: URL, exact: Bool) throws {
         let part = to.deletingLastPathComponent().appendingPathComponent(".sift-\(UUID().uuidString).part")
+        /// Our own copy only: a lock or "may not be deleted" that came along with the photo.
+        func free() { var s = stat(); if lstat(part.path, &s) == 0 { lchflags(part.path, s.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND)) }; if let none = acl_init(0) { acl_set_link_np(part.path, ACL_TYPE_EXTENDED, none); acl_free(UnsafeMutableRawPointer(none)) } }
         do {
             let before = info(src.path)
-            try fm.copyItem(at: src, to: part)
+            do { try fm.copyItem(at: src, to: part) }
+            catch where !fm.isReadableFile(atPath: src.path) { throw EngineError(text: "Sift can't read \(src.lastPathComponent)") }
             guard info(part.path)?.size == before?.size, !exact || same(part.path, src.path) else { throw EngineError(text: "\(src.lastPathComponent) did not copy fully") }
-            try fm.moveItem(at: part, to: to)
-        } catch { try? fm.removeItem(at: part); throw error }
-    }
-    /// A move between two disks: an exact copy, then the original goes to the Bin, if nobody has changed it since the copy began.
-    private static func carry(_ src: URL, to: URL) throws {
-        let before = info(src.path)
-        try copy(src, to: to, exact: true)
-        do {
-            guard let a = before, let b = info(src.path), a == b else { throw EngineError(text: "\(src.lastPathComponent) was changed while it was being moved, so it stayed. Try again") }
-            try bin(src)
-        } catch {
-            if fm.fileExists(atPath: src.path) { try? fm.removeItem(at: to) }     // the copy made a moment ago, never the last one left
-            throw error
+            do { try rename(part, to: to) } catch { free(); try rename(part, to: to) }
+        } catch let e as NSError {
+            free(); try? fm.removeItem(at: part)
+            var i = e.userInfo; i[NSLocalizedDescriptionKey] = e.localizedDescription.replacingOccurrences(of: part.lastPathComponent, with: src.lastPathComponent)
+            throw NSError(domain: e.domain, code: e.code, userInfo: i)
         }
     }
-    private static func noTrash(_ e: Error) -> Bool { (e as NSError).domain == NSCocoaErrorDomain && (e as NSError).code == NSFeatureUnsupportedError }
 
-    static func send(_ files: [URL], _ w: Want) throws -> Delivery {
-        let dir = URL(fileURLWithPath: w.folder)
-        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        // One shared suffix keeps a RAW and its JPG under the same name.
-        var n = 1, names: [String] = [], adopt: Set<Int> = []
-        while true {
-            names = files.map { n == 1 ? $0.lastPathComponent : "\($0.deletingPathExtension().lastPathComponent) \(n).\($0.pathExtension)" }
-            adopt = []
-            var clash = false
-            for (i, name) in names.enumerated() {
-                let t = dir.appendingPathComponent(name).path
-                guard fm.fileExists(atPath: t) else { continue }
-                if w.mode == .copy, info(t)?.size == info(files[i].path)?.size, fm.contentsEqual(atPath: t, andPath: files[i].path) { adopt.insert(i) }
-                else { clash = true; break }
-            }
-            if !clash { break }
-            n += 1
-        }
-        var done: [SentFile] = []
+    // MARK: all files of a photo
+
+    static func send(_ files: [URL], _ w: Want) -> (now: Delivery?, error: Error?, left: [String]) {
+        let dir = URL(fileURLWithPath: w.folder); var done: [SentFile] = []
         do {
-            for (i, src) in files.enumerated() {
-                let to = dir.appendingPathComponent(names[i])
-                guard let before = info(src.path) else { throw EngineError(text: "\(src.lastPathComponent) is not where it was") }
-                if !adopt.contains(i) {
-                    if w.mode == .move && sameVolume(src, dir) {
-                        try fm.moveItem(at: src, to: to)
-                    } else if w.mode == .copy {
-                        try copy(src, to: to, exact: false)
-                    } else {
-                        do { try carry(src, to: to) }
-                        catch let e where noTrash(e) { throw EngineError(text: "\(src.lastPathComponent) stayed: its disk has no Trash. Use Copy instead.") }
-                    }
+            if w.mode == .move, !sameDisk(files[0].deletingLastPathComponent(), dir) { throw OtherDisk() }
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            // One shared suffix keeps a RAW and its JPG under the same name.
+            var n = 1, names: [String] = [], adopt: Set<Int> = []
+            while true {
+                names = files.map { n == 1 ? $0.lastPathComponent : "\($0.deletingPathExtension().lastPathComponent) \(n).\($0.pathExtension)" }
+                adopt = []
+                var clash = false
+                for (i, name) in names.enumerated() {
+                    let t = dir.appendingPathComponent(name).path
+                    guard there(t) else { continue }
+                    if w.mode == .copy, info(t)?.size == info(files[i].path)?.size, same(t, files[i].path) { adopt.insert(i) }
+                    else { clash = true; break }
                 }
+                if !clash { break }
+                n += 1
+            }
+            for (i, src) in files.enumerated() {
+                let to = dir.appendingPathComponent(names[i]); if i > 0 { halfway?() }
+                guard let before = info(src.path) else { throw EngineError(text: "\(src.lastPathComponent) is not where it was") }
+                if !adopt.contains(i) { if w.mode == .move { try rename(src, to: to) } else { try copy(src, to: to, exact: false) } }
                 let after = info(to.path) ?? before
                 done.append(SentFile(from: src.path, to: to.path, size: after.size, mtime: after.mtime, adopted: adopt.contains(i)))
             }
         } catch {
-            if !done.isEmpty { _ = try? undo(Delivery(mode: w.mode, folder: w.folder, files: done)) }
-            throw error
+            guard !done.isEmpty else { return (nil, error, []) }
+            let u = undo(Delivery(mode: w.mode, folder: w.folder, files: done))
+            guard let e = u.error else { return (nil, error, u.left) }
+            // The way back is closed too: what is out stays written down, and the user hears both reasons.
+            return (u.rest, EngineError(text: "\(Problem(error).text(destination: dir, count: 1)) \(e.localizedDescription)"), u.left)
         }
-        return Delivery(mode: w.mode, folder: w.folder, files: done)
+        return (Delivery(mode: w.mode, folder: w.folder, files: done), nil, [])
     }
 
-    /// Takes a delivery back. Returns what it left where it is, and why.
-    static func undo(_ d: Delivery) throws -> [String] {
-        var left: [String] = []; let word = URL(fileURLWithPath: d.folder).lastPathComponent
-        // Check everything first so we never stop half way.
-        for f in d.files {
-            let name = URL(fileURLWithPath: f.to).lastPathComponent
-            switch d.mode {
-            case .copy:
-                if fm.fileExists(atPath: f.to), !f.adopted, !fm.fileExists(atPath: f.from) {
-                    throw EngineError(text: "The original of \(name) is gone, so its copy stays")
-                }
-            case .move:
-                if fm.fileExists(atPath: f.to) {
-                    if fm.fileExists(atPath: f.from) { throw EngineError(text: "\(name) can't go back: that name is taken in the first folder") }
-                } else if !fm.fileExists(atPath: f.from) { throw EngineError(text: "\(name) was moved or renamed outside Sift") }
-            }
-        }
-        for f in d.files {
-            let to = URL(fileURLWithPath: f.to), from = URL(fileURLWithPath: f.from)
-            switch d.mode {
-            case .copy:
-                guard !f.adopted, fm.fileExists(atPath: f.to) else { continue }
-                // Not the same as the original, to the byte: edited since, or the only one left. It stays.
-                guard same(f.to, f.from) else { left.append("\(to.lastPathComponent) stays in \(word): it is not the same as the original any more"); continue }
-                try bin(to)
-            case .move:
-                guard fm.fileExists(atPath: f.to) else { continue }
-                try fm.createDirectory(at: from.deletingLastPathComponent(), withIntermediateDirectories: true)
-                if sameVolume(to, from.deletingLastPathComponent()) { try fm.moveItem(at: to, to: from) }
-                else {
-                    do { try carry(to, to: from) }
-                    catch let e where noTrash(e) { try copy(to, to: from, exact: true); left.append("\(to.lastPathComponent) is back, and a copy stays in \(word): that disk has no Trash") }
+    /// Takes a delivery back. Returns the files that are still out if it stopped, why, and what it left where it is.
+    static func undo(_ d: Delivery, again: Bool = false) -> (rest: Delivery?, error: Error?, left: [String]) {
+        var left: [String] = [], rest = d.files, home: Set<String> = []; let word = URL(fileURLWithPath: d.folder).lastPathComponent
+        func name(_ f: SentFile) -> String { URL(fileURLWithPath: f.to).lastPathComponent }
+        do {
+            // Check everything first so we never stop half way.
+            for f in d.files {
+                switch d.mode {
+                case .copy:
+                    if there(f.to), !f.adopted, !there(f.from) { throw EngineError(text: "The original of \(name(f)) is gone, so its copy stays") }
+                case .move where there(f.from):
+                    if there(f.to), !same(f.to, f.from) { throw EngineError(text: "\(name(f)) can't go back: that name is taken in the first folder") }
+                    home.insert(f.to)
+                case .move where !there(f.to):
+                    guard again else { throw EngineError(text: "\(name(f)) was moved or renamed outside Sift") }
+                    left.append("\(name(f)) is no longer where Sift put it"); home.insert(f.to)      // the user has been told, it is not ours any more
+                case .move: break
                 }
             }
-        }
+            for f in d.files {
+                let to = URL(fileURLWithPath: f.to), from = URL(fileURLWithPath: f.from)
+                if d.mode == .copy {
+                    if !f.adopted, there(f.to) {
+                        // Not the same as the original, to the byte: edited since, or the only one left. It stays.
+                        if !same(f.to, f.from) { left.append("\(name(f)) stays in \(word): " + (fm.isReadableFile(atPath: f.from) ? "it is not the same as the original any more" : "Sift can't read the original")) }
+                        else {
+                            do { try bin(to) }
+                            catch let e as NSError where e.domain == NSCocoaErrorDomain && e.code == NSFeatureUnsupportedError { left.append("\(name(f)) stays in \(word): that disk has no Trash") }
+                            catch { throw stuck(to) ?? error }
+                        }
+                    }
+                } else if !home.contains(f.to) {
+                    let back = from.deletingLastPathComponent()
+                    do {
+                        try fm.createDirectory(at: back, withIntermediateDirectories: true)
+                        do { try rename(to, to: from) }
+                        catch is OtherDisk {    // moved by Sift 1.0.1. Nothing is deleted there.
+                            try copy(to, to: from, exact: true); left.append("\(name(f)) is back, and a copy stays in \(word) on the other disk")
+                        }
+                    } catch {
+                        switch Problem(error) {
+                        case .full: throw EngineError(text: "Not enough space on \(Store.volumeName(back)), so \(name(f)) stays in \(word).")
+                        case .unwritable: throw EngineError(text: "Sift can't write to \(back.lastPathComponent), so \(name(f)) stays in \(word).")
+                        default: throw error
+                        }
+                    }
+                }
+                rest.removeFirst()
+            }
+        } catch { return (Delivery(mode: d.mode, folder: d.folder, files: rest), error, left) }
         rmdir(d.folder) // only succeeds when the folder is empty
-        return left
+        return (nil, nil, left)
     }
 
-    static func sameVolume(_ a: URL, _ b: URL) -> Bool {
-        let x = try? a.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject
-        let y = try? b.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject
-        return x != nil && x == y
+    /// The disk a folder is on, or would be on once it is made. Follows links: what counts is where the files end up.
+    static func sameDisk(_ a: URL, _ b: URL) -> Bool {
+        func disk(_ u: URL) -> dev_t {
+            var s = stat(), p = u.path
+            while stat(p, &s) != 0, p != "/" { p = (p as NSString).deletingLastPathComponent }
+            return s.st_dev
+        }
+        return disk(a) == disk(b)
     }
 }

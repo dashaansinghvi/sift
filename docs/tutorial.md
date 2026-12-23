@@ -130,7 +130,7 @@ Click **Change…** in Setup or the **Picks → ...** popover to pick another de
 
 **Copy vs Move:**
 - **Copy** (default) copies picks and their RAW/sidecar/Live Photo companions to the picks folder and leaves originals untouched.
-- **Move** moves the original files into the picks folder (instant on the same volume; to another disk, Sift copies the file, compares the copy with the original byte by byte, then puts the original in the Trash of the old disk). If the original changed meanwhile, or its disk has no Trash, it stays and Sift says so. A sidecar file that two photos share stays where it is. Rejects stay put unless you turn on **Move rejects**, which sends them to `<Folder name> rejected`.
+- **Move** moves the original files into the picks folder. It works only when both folders are on the same disk; for another disk, use Copy. A sidecar file that another photo with the same name could also use stays where it is. Rejects stay put unless you turn on **Move rejects**, which sends them to `<Folder name> rejected`.
 - You can switch destination, Copy/Move, Move rejects, or subfolder sorting mid-session from the **Picks → ...** pill. Sift re-files earlier picks to match.
 
 **Camera cards:**

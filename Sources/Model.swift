@@ -47,6 +47,9 @@ struct Delivery: Codable, Equatable {
     var mode: SendMode
     var folder: String
     var files: [SentFile]
+    /// Every file is where Sift put it.
+    var whole: Bool { files.allSatisfy { Engine.there($0.to) } }
+    func covers(_ own: [URL]) -> Bool { Set(own.map(\.path)).isSubset(of: files.map(\.from)) }
 }
 struct Want: Equatable { var mode: SendMode; var folder: String }
 
@@ -77,7 +80,7 @@ final class Item: ObservableObject, Identifiable {
     }
     var name: String { files[0].lastPathComponent }
     var url: URL {
-        if let s = sent, s.mode == .move, let f = s.files.first { return URL(fileURLWithPath: f.to) }
+        if let s = sent, s.mode == .move, let f = s.files.first, f.from == files[0].path { return URL(fileURLWithPath: f.to) }
         return files[0]
     }
     var shape: String { meta.h > meta.w ? "Portrait" : meta.h == meta.w ? "Square" : "Landscape" }

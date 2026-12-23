@@ -102,9 +102,9 @@ enum SelfTest {
         try! fm.removeItem(at: mine)
         s.finished = false; s.currentID = x.id; s.decide(.pick); settle(s)
         let h = try! FileHandle(forWritingTo: mine); h.seekToEndOfFile(); h.write(Data("edit".utf8)); try! h.close()
-        s.finished = false; s.currentID = x.id; s.clearMark(); settle(s); ok(fm.fileExists(atPath: mine.path), "a copy he edited is never removed")
+        s.finished = false; s.currentID = x.id; s.clearMark(); settle(s); ok(fm.fileExists(atPath: mine.path), "a copy the user edited is never removed")
         s.finished = false; s.currentID = x.id; s.decide(.pick); settle(s); try! fm.removeItem(at: x.files[0]); s.finished = false; s.currentID = x.id; s.clearMark(); settle(s)
-        ok(x.problem != nil && s.problems == 1, "original gone: copy kept and he is told (\(x.problem ?? ""))")
+        ok(x.problem != nil && s.problems == 1, "original gone: copy kept and the user is told (\(x.problem ?? ""))")
 
         // no permission
         let locked = root.appendingPathComponent("locked"); try! fm.createDirectory(at: locked, withIntermediateDirectories: true); chmod(locked.path, 0o555)
@@ -162,7 +162,7 @@ enum SelfTest {
         }
         // picks folder deleted outside Sift
         press(t, 36); settle(t); t.saveNow(); try! fm.removeItem(at: p); t.closeSession(); while t.stage != .welcome { spin(0.02) }
-        open(t, f); settle(t); ok(t.problems == 1 && ls(p).isEmpty, "picks folder deleted: he is told, nothing is re-sent by itself")
+        open(t, f); settle(t); ok(t.problems == 1 && ls(p).isEmpty, "picks folder deleted: the user is told, nothing is re-sent by itself")
         t.resync(again: true); settle(t); ok(t.problems == 0 && ls(p).count == 1, "Try again sends it")
         // the Mac stopped in the middle of a move: the file is out but not written down
         (t, f, p) = fresh("Crash", .move); let k0 = t.current!; press(t, 36); settle(t); k0.sent = nil; t.saveNow()

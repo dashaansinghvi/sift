@@ -1,6 +1,6 @@
 import Foundation
 
-/// The file-safety bugs found in 1.0.1 on 23 Dec 2026. Done the way a user would do it: marks, another app that saves, another disk.
+/// The file-safety bugs found in 1.0.1 on 23 Dec 2026. Done the way the user would do it: marks, another app that saves, another disk.
 extension SelfTest {
     static func safetyTests(_ root: URL, _ real: URL, _ names: [String], _ home: URL) {
         let fm = FileManager.default, j = Array(names.prefix(6)), x = j.map { ($0 as NSString).deletingPathExtension + ".xmp" }, png = (j[3] as NSString).deletingPathExtension + ".PNG"
@@ -13,7 +13,7 @@ extension SelfTest {
         func all(_ f: URL) -> [String: Data] { Dictionary(uniqueKeysWithValues: ls(f).compactMap { n in read(f, n).map { (n, $0) } }) }
         func date(_ f: URL, _ n: String, _ d: Any) { try! fm.setAttributes([.modificationDate: d], ofItemAtPath: f.appendingPathComponent(n).path) }
         func when(_ f: URL, _ n: String) -> Any { try! fm.attributesOfItem(atPath: f.appendingPathComponent(n).path)[.modificationDate]! }
-        func photo(_ k: Int, _ f: URL, _ n: String) { try? fm.removeItem(at: f.appendingPathComponent(n)); try! fm.copyItem(at: real.appendingPathComponent(names[k]), to: f.appendingPathComponent(n)) }
+        func photo(_ k: Int, _ f: URL, _ n: String) { try! fm.createDirectory(at: f, withIntermediateDirectories: true); try? fm.removeItem(at: f.appendingPathComponent(n)); try! fm.copyItem(at: real.appendingPathComponent(names[k]), to: f.appendingPathComponent(n)) }
         func make(_ name: String, _ mode: SendMode, rejects: Bool = false, on: URL? = nil, _ dress: (URL) -> Void = { _ in }) -> (Store, URL, URL) {
             let f = (on ?? root).appendingPathComponent(name), p = root.appendingPathComponent(name + " picks")
             try! fm.createDirectory(at: f, withIntermediateDirectories: true); for (k, n) in j.enumerated() { photo(k, f, n) }; dress(f)
@@ -26,37 +26,60 @@ extension SelfTest {
         func said(_ s: Store) -> String { s.toast?.text ?? s.problem?.text(destination: root, count: 1) ?? "" }
         let bin = Engine.bin, noTrash: (URL) throws -> Void = { _ in throw NSError(domain: NSCocoaErrorDomain, code: NSFeatureUnsupportedError) }
 
-        // 1. A move to another disk is a copy, and then the original goes to the Trash.
+        // 1. Move works inside one disk only. To another disk nothing moves and nothing is deleted.
+        let only = "Move works only on the same disk. Use Copy."
+        func why(_ s: Store) -> String { s.problem?.text(destination: s.dest, count: s.problems) ?? "" }
+        func give(_ s: Store, _ n: String, _ d: Delivery?) { s.items.first { $0.name == n }!.sent = d }
+        func away(_ f: URL, _ n: String, _ p: URL) -> SentFile {      // the way 1.0.1 left it: the file on the other disk, the original gone
+            let to = p.appendingPathComponent(n); try! fm.createDirectory(at: p, withIntermediateDirectories: true); try! fm.copyItem(at: f.appendingPathComponent(n), to: to); try! fm.removeItem(at: f.appendingPathComponent(n))
+            let a = try! fm.attributesOfItem(atPath: to.path); return SentFile(from: f.path + "/" + n, to: to.path, size: (a[.size] as! NSNumber).int64Value, mtime: (a[.modificationDate] as! Date).timeIntervalSince1970, adopted: false)
+        }
         if let disk {
-            var (s, f, p) = make("Two disks", .move, on: disk) { put($0, x[0], "edits") }; let f0 = all(f), two = [j[0]: f0[j[0]]!, x[0]: f0[x[0]]!]
-            func inBin() -> [String: Data] { Dictionary(binned.map { ($0.lastPathComponent, (try? Data(contentsOf: $0)) ?? Data()) }, uniquingKeysWith: { a, _ in a }) }
-            binned = []; mark(s, j[0], .pick); ok(!has(f, j[0]) && all(p) == two && inBin() == two, "1: a move to another disk puts the originals in the Trash, not away for good \(inBin().keys.sorted())")
-            binned = []; mark(s, j[0], .none); ok(all(f) == f0 && ls(p).isEmpty && inBin() == two, "1: the way back does the same \(inBin().keys.sorted())")
-            Engine.bin = noTrash; mark(s, j[0], .pick)
-            let why = s.problem?.text(destination: p, count: 1) ?? ""
-            ok(all(f) == f0 && ls(p).isEmpty && s.problems == 1 && why.contains("no Trash"), "1: a disk without a Trash: the original stays, no copy is left, the user is told (\(why))")
-            mark(s, j[0], .none); Engine.bin = bin; mark(s, j[0], .pick); Engine.bin = noTrash; mark(s, j[0], .none); Engine.bin = bin
-            ok(all(f) == f0 && all(p) == two && s.problems == 0 && said(s).contains("no Trash"), "1: no Trash on the way back: the photo is home, the copy stays (\(said(s)))"); close(s)
-            var lost = 0, hits = 0, touched = 0, kept = 0; let old = Date(timeIntervalSince1970: 1_700_000_000)
-            for k in 0..<8 {      // four saved with the old date, so only the bytes tell; four with the same bytes, so only the date tells
-                let big = Data(repeating: 7, count: 24 << 20); (s, f, p) = make("Saved \(k)", .move, on: disk) { put($0, j[2], big); date($0, j[2], old) }
-                let u = f.appendingPathComponent(j[2]), ready = DispatchSemaphore(value: 0); var hit = false
-                func part() -> Int { ((try? fm.contentsOfDirectory(atPath: p.path)) ?? []).filter { $0.hasSuffix(".part") }.compactMap { (try? fm.attributesOfItem(atPath: p.path + "/" + $0))?[.size] as? Int }.max() ?? 0 }
-                Thread.detachNewThread { ready.signal(); let end = Date().addingTimeInterval(3)
-                    while Date() < end { if part() > 2 << 20 { if k > 3 { try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: u.path) } else if let h = try? FileHandle(forWritingTo: u) { try? h.write(contentsOf: Data("SAVED".utf8)); try? h.close(); try? fm.setAttributes([.modificationDate: old], ofItemAtPath: u.path) }; hit = part() > 0; return } } }
-                ready.wait(); mark(s, j[2], .pick)
-                if hit && k > 3 { touched += 1; if has(f, j[2]) && ls(p).isEmpty && (s.problem?.text(destination: p, count: 1) ?? "").contains("changed while") { kept += 1 } }
-                if hit && k < 4 { hits += 1; if ![f.appendingPathComponent(j[2]), p.appendingPathComponent(j[2])].contains(where: { (try? Data(contentsOf: $0))?.prefix(5) == Data("SAVED".utf8) }) { lost += 1 } }
-                close(s); try? fm.removeItem(at: f); try? fm.removeItem(at: p)
+            binned = []
+            var (s, f, p) = make("One disk", .copy) { put($0, x[0], "edits") }; let f0 = all(f), far = disk.appendingPathComponent("far")
+            s.changeSending(dest: far); s.changeSending(mode: .move); settle(s)
+            ok(s.mode == .copy && s.dest == far && s.toast?.text == only, "1: picks folder on another disk: Move is refused and the user is told (\(said(s)))")
+            s.changeSending(dest: p); s.changeSending(mode: .move); s.changeSending(dest: far); settle(s)
+            ok(s.mode == .move && s.dest == p && s.toast?.text == only, "1: in Move, a folder on another disk is refused and the user is told (\(said(s)))")
+            for (n, d) in [("folder", far), ("link", root.appendingPathComponent("far link"))] {
+                try! fm.createDirectory(at: far, withIntermediateDirectories: true); if n == "link" { try! fm.createSymbolicLink(at: d, withDestinationURL: far) }
+                s.dest = d; mark(s, j[0], .pick); ok(all(f) == f0 && ls(far).isEmpty && why(s) == only && s.problems == 1, "1: the engine refuses it too, \(n) on another disk (\(why(s)))"); mark(s, j[0], .none)
+                s.dest = p; s.changeSending(dest: d); settle(s); ok(s.dest == p, "1: and so does the choice of that \(n)"); s.dest = p
             }
-            ok(lost == 0 && hits > 0, "1: another app saves the original while it is being moved: that version is never lost (\(lost) lost of \(hits) tries that hit the moment)")
-            ok(kept == touched && touched > 0, "1: an original saved again since the copy began stays, no copy is left, the user is told (\(kept) of \(touched))")
+            mark(s, j[0], .pick); let moved = [j[0]: f0[j[0]]!, x[0]: f0[x[0]]!]; ok(all(p) == moved && !has(f, j[0]) && !has(f, x[0]), "1: on the same disk Move works"); mark(s, j[0], .none); ok(all(f) == f0 && ls(p).isEmpty, "1: and back"); close(s)
+            UserDefaults.standard.set("move", forKey: "mode"); let e = disk.appendingPathComponent("Outside"); try! fm.createDirectory(at: e, withIntermediateDirectories: true); photo(0, e, j[0])
+            s = Store(home: home); open(s, e); ok(s.mode == .copy && UserDefaults.standard.string(forKey: "mode") == "move", "1: a new folder on another disk than its picks starts in Copy, their own choice is kept"); close(s); UserDefaults.standard.removeObject(forKey: "mode")
+
+            // A session of 1.0.1 that moved to another disk, with its RAW.
+            (s, f, p) = make("Old session", .move) { put($0, (j[0] as NSString).deletingPathExtension + ".CR3", "raw"); put($0, x[1], "edits") }; let g0 = all(f), cr = (j[0] as NSString).deletingPathExtension + ".CR3", q = disk.appendingPathComponent("Old picks")
+            s.dest = q; for (n, l) in [(j[0], [j[0], cr]), (j[1], [j[1], x[1]])] { let d = Delivery(mode: .move, folder: q.path, files: l.map { away(f, $0, q) }), i = s.items.first { $0.name == n }!; i.mark = .pick; i.sent = d }
+            s.saveNow(); let out = all(q); close(s); s = Store(home: home); s.askRestored = { _ in false }; open(s, f); settle(s)
+            ok(s.problems == 0 && s.items.filter { $0.mark == .pick }.count == 2 && all(q) == out, "1: a session of 1.0.1 with files on another disk opens, nothing moves")
+            s.putBack(); settle(s); ok(all(f) == g0 && all(q) == out && s.problems == 0 && said(s).contains("a copy stays in Old picks"), "1: Put everything back copies them home, the other disk keeps its copy, the user is told (\(said(s)))")
+            ok(binned.isEmpty, "1: nothing of this went to the Trash"); close(s)
+
+            // The same with the first disk full: the photo fits, its RAW does not.
+            let big = Data(repeating: 7, count: 12 << 20), full = disk.appendingPathComponent("filler")
+            (s, f, p) = make("Full", .copy, on: disk) { put($0, cr, big) }; let b0 = all(f); s.changeSending(dest: p); let i = s.items.first { $0.name == j[0] }!
+            i.mark = .pick; i.sent = Delivery(mode: .move, folder: p.path, files: [away(f, j[0], p), away(f, cr, p)])
+            fm.createFile(atPath: full.path, contents: nil); let h = FileHandle(forWritingAtPath: full.path)!; func room() -> Int { ((try? fm.attributesOfFileSystem(forPath: disk.path))?[.systemFreeSize] as? NSNumber)?.intValue ?? 0 }
+            while room() > 9 << 20 { h.write(Data(count: 1 << 20)); try? h.synchronize() }
+            mark(s, j[0], .none); ok(has(f, j[0]) && !has(f, cr) && all(p)[cr] == big && s.problems == 1 && why(s).contains("Not enough space on \(Store.volumeName(disk))") && why(s).contains(cr), "6: no room at home for the RAW: the user is told which file and which disk (\(why(s)))")
+            s.resync(again: true); settle(s); ok(s.problems == 1 && has(p, cr) && ls(f).allSatisfy { !$0.contains(".part") }, "6: Try again: the RAW still counts, no half file"); try? h.close(); try! fm.removeItem(at: full)
+            s.resync(again: true); settle(s); ok(all(f) == b0 && s.problems == 0, "6: with room again, Try again brings it home (\(why(s)))"); close(s); try? fm.removeItem(at: f)
+        }
+        for v in args.count > at + 3 ? [URL(fileURLWithPath: args[at + 3])] : [] {
+            let d = v.appendingPathComponent("rename test"), a = d.appendingPathComponent("a.jpg"), to = d.appendingPathComponent("to"); put(d, "a.jpg", "one"); put(to, "a.jpg", "two")
+            let r = Engine.reconcile(files: [a], have: nil, want: Want(mode: .move, folder: to.path)); ok(text(to, "a.jpg") == "two" && text(to, "a 2.jpg") == "one" && !has(d, "a.jpg"), "1: Move on a FAT disk never overwrites")
+            _ = Engine.reconcile(files: [a], have: r.0, want: nil); ok(text(d, "a.jpg") == "one" && ls(to) == ["a.jpg"], "1: and back")
+            let g = d.appendingPathComponent("gone.jpg"), n = Engine.reconcile(files: [a, g], have: nil, want: Want(mode: .move, folder: d.appendingPathComponent("t2").path)); ok(n.0 == nil && n.1 != nil && text(d, "a.jpg") == "one" && ls(d.appendingPathComponent("t2")).isEmpty, "1: a second file that is gone: the first is back, no empty file is left \(ls(d))")
+            let c = Engine.reconcile(files: [a], have: nil, want: Want(mode: .copy, folder: d.appendingPathComponent("t3").path)); ok(c.1 == nil && ls(d.appendingPathComponent("t3")) == ["a.jpg"], "1: Copy works there too"); try? fm.removeItem(at: d)
         }
 
         // 2. Hidden files that are not Sift's.
         for m in [SendMode.copy, .move] {
-            let (s, _, p) = make("Part \(m.rawValue)", m, on: disk); put(p, ".\(j[0]).part", "someone else"); mark(s, j[0], .pick)
-            ok(text(p, ".\(j[0]).part") == "someone else" && has(p, j[0]), "2: \(m.rawValue): a hidden file called .\(j[0]).part is left alone"); mark(s, j[0], .none); close(s)
+            let (s, _, p) = make("Part \(m.rawValue)", m); put(p, ".\(j[0]).part", "their own"); mark(s, j[0], .pick)
+            ok(text(p, ".\(j[0]).part") == "their own" && has(p, j[0]), "2: \(m.rawValue): a hidden file called .\(j[0]).part is left alone"); mark(s, j[0], .none); close(s)
         }
 
         // 3. Only a copy that holds the same as its original goes to the Trash.
@@ -67,7 +90,8 @@ extension SelfTest {
         ok(read(p, j[1]) == one && !has(p, x[1]), "3: a copy edited by a tool that keeps size and date stays, its unchanged XMP file goes (\(said(s)))")
         let old = read(p, j[2]); photo(5, f, j[2]); mark(s, j[2], .none); ok(read(p, j[2]) == old, "3: the original is another photo by now: the copy, the last one, stays (\(said(s)))")
         binned = []; date(p, j[3], Date()); mark(s, j[3], .none); ok(!has(p, j[3]) && binned.count == 1, "3: a copy that is the same goes to the Trash as before, whatever its date")
-        ok(all(f).filter { $0.key != j[2] } == c0.filter { $0.key != j[2] }, "3: and no original changed"); close(s)
+        mark(s, j[4], .pick); Engine.bin = noTrash; mark(s, j[4], .none); Engine.bin = bin; ok(has(p, j[4]) && s.problems == 0 && said(s).contains("no Trash"), "3: a picks disk without a Trash: the copy stays and the user is told (\(said(s)))")
+        ok(all(f).filter { $0.key != j[2] } == c0.filter { $0.key != j[2] }, "3: and no original changed"); mark(s, j[0], .pick); chmod(f.path + "/" + j[0], 0); mark(s, j[0], .none); chmod(f.path + "/" + j[0], 0o644); ok(said(s).contains("can't read the original") && ls(p).contains { $0.hasPrefix((j[0] as NSString).deletingPathExtension) && $0.hasSuffix(".JPG") }, "3: an original that can't be read: the copy stays (\(said(s)))"); close(s)
 
         // 4. A sidecar two photos could share.
         for (n, other) in [(j[3], png), (png, j[3])] {
@@ -78,5 +102,69 @@ extension SelfTest {
         (s, f, p) = make("Shared later", .move) { put($0, x[3], "edits"); put($0, x[4], "edits") }; photo(3, f, png); mark(s, j[3], .pick); ok(text(f, x[3]) == "edits", "4: also when the second photo appears later")
         mark(s, j[4], .pick); ok(text(p, x[4]) == "edits" && !has(f, x[4]), "4: a sidecar that is the photo's own still moves with it"); close(s)
         (s, f, p) = make("Shared copy", .copy) { photo(3, $0, png); put($0, x[3], "edits") }; mark(s, j[3], .pick); ok(text(p, x[3]) == "edits" && text(f, x[3]) == "edits", "4: Copy still copies it, that moves nothing"); mark(s, j[3], .none); ok(ls(p).isEmpty, "4: and takes the copy back"); close(s)
+        // 4, second round: which photos share it is known from the whole folder, not from what is left in it.
+        func trio(_ name: String, _ others: [String], _ side: String = x[3], rejects: Bool = true) -> (Store, URL, URL) { make(name, .move, rejects: rejects) { for o in others { photo(3, $0, o) }; put($0, side, "edits") } }
+        let stem = (j[3] as NSString).deletingPathExtension
+        (s, f, p) = trio("Shared order", [png]); mark(s, png, .pick); mark(s, j[3], .reject); ok(!has(f, png) && !has(f, j[3]) && text(f, x[3]) == "edits", "4: the shared XMP stays when both photos go, one after the other")
+        s.saveNow(); close(s); s = Store(home: home); open(s, f); settle(s); mark(s, j[3], .pick); ok(text(f, x[3]) == "edits" && s.problems == 0, "4: also after the folder is opened again"); close(s)
+        (s, f, p) = trio("Shared AAE", [stem + ".MOV"], stem + ".AAE"); mark(s, stem + ".MOV", .pick); mark(s, j[3], .pick); ok(text(f, stem + ".AAE") == "edits" && has(p, j[3]) && has(p, stem + ".MOV"), "4: a photo, a video and their AAE"); close(s)
+        (s, f, p) = trio("Shared Enter", [stem + ".BMP", stem + ".CR3"]); s.setView(.side); s.finished = false; let kept = s.items.first { $0.name == j[3] }!
+        for i in s.items where i.name.hasPrefix(stem) { i.moment = kept.moment }; s.currentID = kept.id; s.keepOnly(); settle(s); ok(text(f, x[3]) == "edits" && has(p, j[3]) && !has(f, stem + ".BMP"), "4: one Enter for the whole moment"); close(s)
+        (s, f, p) = trio("Shared AVI", [stem + ".AVI"]); try? fm.moveItem(at: f.appendingPathComponent(stem + ".AVI"), to: root.appendingPathComponent("away.AVI")); mark(s, j[3], .pick); ok(text(f, x[3]) == "edits" && has(p, j[3]), "4: a video this Mac can't play counts too"); close(s)
+        (s, f, p) = trio("Shared crash", [png]); mark(s, j[3], .pick); mark(s, png, .pick); give(s, j[3], nil); s.saveNow(); let n0 = s.items.count; close(s)
+        s = Store(home: home); s.askRestored = { _ in false }; open(s, f); settle(s); ok(s.items.count == n0 && s.items.first { $0.name == j[3] }?.sent != nil && s.problems == 0 && text(f, x[3]) == "edits", "4: after a crash the photo is found again, the XMP still stays (\(s.items.count) of \(n0))"); close(s)
+        (s, f, p) = trio("Shared refused", [png]); chflags(f.appendingPathComponent(j[3]).path, UInt32(UF_IMMUTABLE)); s.toast = nil; mark(s, j[3], .pick); ok(has(f, j[3]) && s.problems == 1 && !(s.toast?.text ?? "").contains("stays where it is"), "4: nothing is said about the XMP when the photo did not move (\(said(s)))")
+        ok(why(s).contains("locked"), "5: a locked photo that can't move: the user is told why (\(why(s)))"); chflags(f.appendingPathComponent(j[3]).path, 0); s.resync(again: true); settle(s); ok(has(p, j[3]) && s.problems == 0, "5: unlocked, Try again moves it"); close(s)
+
+        // Links, second round: a link is copied, compared and taken back as a link.
+        for rel in [false, true] {
+            (s, f, p) = make("Links \(rel)", .copy) { photo(4, $0.appendingPathComponent("real"), "SYM.JPG"); try! fm.createSymbolicLink(atPath: $0.path + "/SYM.JPG", withDestinationPath: rel ? "real/SYM.JPG" : $0.path + "/real/SYM.JPG") }
+            func link(_ d: URL) -> String? { try? fm.destinationOfSymbolicLink(atPath: d.path + "/SYM.JPG") }
+            let l0 = link(f), i = s.items.first { $0.id == "SYM.JPG" }!; func go(_ m: Mark) { s.setView(.one); s.finished = false; s.currentID = i.id; m == .none ? s.clearMark() : s.decide(m); settle(s) }
+            binned = []; go(.pick); ok(link(p) == l0 && l0 != nil && s.problems == 0, "3b: a link\(rel ? " with a short path" : "") is copied (\(why(s)))"); go(.none); ok(link(p) == nil && link(f) == l0 && binned.count == 1 && s.problems == 0, "3b: and its copy goes to the Trash again (\(said(s)))")
+            s.changeSending(mode: .move); go(.pick); ok(link(p) == l0 && link(f) == nil, "3b: it moves"); go(.none); ok(link(p) == nil && link(f) == l0 && s.problems == 0, "3b: and comes back (\(why(s)))"); close(s)
+        }
+
+        // 5. A locked photo. Never a hidden file left behind.
+        func hidden(_ d: URL) -> [String] { ls(d).filter { ($0 as NSString).lastPathComponent.hasPrefix(".") } }
+        func flags(_ u: URL) -> UInt32 { var z = stat(); return lstat(u.path, &z) == 0 ? z.st_flags & UInt32(UF_IMMUTABLE) : 9 }
+        (s, f, p) = make("Locked", .copy); let lock = f.appendingPathComponent(j[0]); chflags(lock.path, UInt32(UF_IMMUTABLE)); let l0 = all(f)
+        mark(s, j[0], .pick); ok(read(p, j[0]) == l0[j[0]] && hidden(p).isEmpty && s.problems == 0 && flags(lock) != 0, "5: a locked photo is copied, the original stays locked (\(why(s)))")
+        mark(s, j[0], .none); ok(ls(p).isEmpty && s.problems == 0, "5: and its copy can be taken back (\(why(s)))"); chflags(lock.path, 0)
+        chmod(f.appendingPathComponent(j[1]).path, 0); mark(s, j[1], .pick); ok(hidden(p).isEmpty && s.problems == 1 && why(s).contains("read \(j[1])"), "5: a photo that can't be read: the user is told that (\(why(s)))"); chmod(f.appendingPathComponent(j[1]).path, 0o644); mark(s, j[1], .none)
+        let acl = Process(); acl.executableURL = URL(fileURLWithPath: "/bin/chmod"); acl.arguments = ["+a", "everyone deny delete", f.appendingPathComponent(j[2]).path]; try! acl.run(); acl.waitUntilExit()
+        mark(s, j[2], .pick); ok(has(p, j[2]) && hidden(p).isEmpty && s.problems == 0, "5: the same with a photo that may not be deleted (\(why(s)))"); close(s)
+        (s, f, p) = make("Fixed folder", .move) { photo(4, $0.appendingPathComponent("sub"), "SUB.JPG") }; let sub = f.appendingPathComponent("sub"); chmod(sub.path, 0o555)
+        mark(s, "SUB.JPG", .pick); ok(has(sub, "SUB.JPG") && why(s).contains("folder sub"), "5: a photo folder that can't change is named, not the picks folder (\(why(s)))"); chmod(sub.path, 0o755); close(s)
+
+        // 6. A step that stops half way, forward and back.
+        let raw = (j[0] as NSString).deletingPathExtension + ".CR3"
+        for m in [SendMode.move, .copy] {
+            (s, f, p) = make("Half \(m.rawValue)", m) { put($0, raw, "raw") }; let h0 = all(f); mark(s, j[0], .pick)
+            chflags(p.appendingPathComponent(raw).path, UInt32(UF_IMMUTABLE)); if m == .copy { Engine.bin = { u in if u.lastPathComponent == raw { throw NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM)) }; try bin(u) } }
+            mark(s, j[0], .none); ok(has(p, raw) && s.problems == 1 && why(s).contains(raw) && why(s).contains("locked"), "6: \(m.rawValue): the RAW can't go back: the user is told which file and why (\(why(s)))")
+            s.resync(again: true); settle(s); ok(s.problems == 1 && has(p, raw), "6: \(m.rawValue): Try again looks at every file, the RAW still counts")
+            if m == .move { ok(s.items.first { $0.name == j[0] }!.url.path == f.path + "/" + j[0], "6: and the photo is shown from where it is") }
+            s.saveNow(); close(s); s = Store(home: home); s.askRestored = { _ in false }; var d = false; s.open(f, reconcileOnOpen: false) { d = true }; while !d { spin(0.02) }
+            if m == .move { ok(s.problems == 1, "6: also after the folder is opened again (\(why(s)))") }
+            chflags(p.appendingPathComponent(raw).path, 0); Engine.bin = bin; s.resync(again: true); settle(s); ok(all(f) == h0 && ls(p).isEmpty && s.problems == 0, "6: \(m.rawValue): once it can, Try again finishes it \(ls(p)) \(why(s))"); close(s)
+        }
+        // Another app takes the name of a locked RAW while its JPG is copied.
+        (s, f, p) = make("Taken", .copy) { put($0, raw, "raw") }; chflags(f.appendingPathComponent(raw).path, UInt32(UF_IMMUTABLE)); Engine.halfway = { put(p, raw, "their own") }; mark(s, j[0], .pick); Engine.halfway = nil
+        ok(ls(p) == [raw] && text(p, raw) == "their own" && s.problems == 1 && why(s).contains("already"), "5: a copy that fails at the last moment leaves no hidden file and overwrites nothing \(ls(p)) (\(why(s)))"); chflags(f.appendingPathComponent(raw).path, 0); close(s)
+        // The RAW is locked at home, and the way back of the JPG is closed while it goes.
+        (s, f, p) = make("Roll back", .move) { photo(4, $0.appendingPathComponent("sub"), "RB.JPG"); put($0.appendingPathComponent("sub"), "RB.CR3", "raw") }; let rb = f.appendingPathComponent("sub"), r0 = all(f)
+        chflags(rb.appendingPathComponent("RB.CR3").path, UInt32(UF_IMMUTABLE))
+        Engine.halfway = { if has(p, "RB.JPG") { put(rb, "RB.JPG", "another photo") } }
+        mark(s, "RB.JPG", .pick); Engine.halfway = nil; ok(has(p, "RB.JPG") && s.problems == 1 && why(s).contains("RB.CR3") && why(s).contains("RB.JPG"), "6: a roll-back that fails is said, with the reason of both (\(why(s)))")
+        ok(s.items.first { $0.name == "RB.JPG" }?.sent?.files.map(\.to) == [p.path + "/RB.JPG"], "6: and Sift still knows where the photo is")
+        chflags(rb.appendingPathComponent("RB.CR3").path, 0); s.resync(again: true); settle(s); ok(s.problems == 1 && text(rb, "RB.JPG") == "another photo", "6: Try again never overwrites (\(why(s)))")
+        try? fm.removeItem(at: rb.appendingPathComponent("RB.JPG")); s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, "RB.JPG") && has(p, "RB.CR3"), "6: with the name free again, Try again finishes the move (\(why(s)))"); s.putBack(); settle(s); ok(all(f) == r0, "6: and all goes home"); close(s)
+        // The Mac stopped between a JPG and its RAW.
+        (s, f, p) = make("Half crash", .move) { put($0, raw, "raw") }; let k0 = all(f), count = s.items.count; mark(s, j[0], .pick); give(s, j[0], nil); s.saveNow(); close(s); try! fm.moveItem(at: p.appendingPathComponent(raw), to: f.appendingPathComponent(raw))
+        s = Store(home: home); s.askRestored = { _ in false }; open(s, f); settle(s); ok(s.items.count == count && s.problems == 1 && why(s).contains(raw), "6: a crash between a JPG and its RAW is seen and counted (\(s.items.count) of \(count), \(why(s)))")
+        s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, raw) && has(p, j[0]), "6: Try again finishes it"); s.putBack(); settle(s); ok(all(f) == k0 && ls(p).isEmpty, "6: and all goes home"); close(s)
+        // the user threw a moved pick away himself: Try again lets go of it.
+        (s, f, p) = make("Gone", .move); mark(s, j[0], .pick); try! fm.removeItem(at: p.appendingPathComponent(j[0])); mark(s, j[0], .none); ok(s.problems == 1, "6: a moved photo that is nowhere is a problem (\(why(s)))"); s.resync(again: true); settle(s); ok(s.problems == 0, "6: and Try again does not get stuck on it"); close(s)
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import ImageIO
 import AVFoundation
 
-struct ScanResult { var items: [Item]; var unsupported: Int; var unreadable = false }
+struct ScanResult { var items: [Item]; var unsupported: [String]; var unreadable = false }
 
 enum Scanner {
     /// Two frames less than this many seconds apart belong to the same moment.
@@ -11,15 +11,15 @@ enum Scanner {
     static func scan(_ root: URL, skip: [String], progress: @escaping (Int, Int) -> Void) -> ScanResult {
         let fm = FileManager.default
         do { _ = try fm.contentsOfDirectory(atPath: root.path) }
-        catch { return ScanResult(items: [], unsupported: 0, unreadable: true) }
-        var unsupported = 0
+        catch { return ScanResult(items: [], unsupported: [], unreadable: true) }
+        var unsupported: [String] = []
         var groups: [String: [URL]] = [:]
         let rootPath = root.standardizedFileURL.path
         let en = fm.enumerator(at: URL(fileURLWithPath: rootPath), includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants])
         while let u = en?.nextObject() as? URL {
             if skip.contains(u.path) { en?.skipDescendants(); continue }
             let e = u.pathExtension.lowercased()
-            if FileTypes.unsupported.contains(e) { unsupported += 1; continue }
+            if FileTypes.unsupported.contains(e) { unsupported.append(u.path); continue }
             guard FileTypes.photo.contains(e) || FileTypes.raw.contains(e) || FileTypes.video.contains(e) || FileTypes.sidecar.contains(e) else { continue }
             groups[u.deletingPathExtension().path, default: []].append(u)
         }
