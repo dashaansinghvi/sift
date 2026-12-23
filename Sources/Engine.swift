@@ -20,7 +20,12 @@ enum Engine {
         guard let a = try? fm.attributesOfItem(atPath: path) else { return nil }
         return ((a[.size] as? NSNumber)?.int64Value ?? 0, (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)
     }
-    static func there(_ path: String) -> Bool { info(path) != nil }
+    static func there(_ path: String) -> Bool { var s = stat(); return lstat(path, &s) == 0 }
+    /// `a` was made after `b` got its place here.
+    static func made(_ a: String, after b: String) -> Bool {
+        var x = stat(), y = stat()
+        return lstat(a, &x) == 0 && lstat(b, &y) == 0 && (x.st_birthtimespec.tv_sec, x.st_birthtimespec.tv_nsec) > (y.st_ctimespec.tv_sec, y.st_ctimespec.tv_nsec)
+    }
 
     /// Brings one item from where it is to where it should be. Returns the new state, the error if it stopped part way, and what was left behind.
     /// `known`: the other photos and videos this folder had under the same name. `again`: something was wrong, so look at every file.
@@ -28,7 +33,11 @@ enum Engine {
         var left: [String] = []
         let own = want?.mode == .move ? own(files, known.union(namesakes(files))) : files
         if let h = have {
-            if let w = want, h.mode == w.mode, h.folder == w.folder, !again || (h.whole && h.covers(own)) { return (h, nil, []) }
+            if let w = want, h.mode == w.mode, h.folder == w.folder {
+                let missing = again ? h.missing(own) : []
+                if missing.isEmpty { return (h, nil, []) }
+                if let main = h.file(files[0]), !missing.contains(files[0]) { return fill(h, missing, next: URL(fileURLWithPath: main.to)) }
+            }
             let u = undo(h, again: again); left = u.left
             if let e = u.error { return (u.rest, e, left) }
         }
@@ -43,7 +52,7 @@ enum Engine {
         let e = (path as NSString).pathExtension.lowercased()
         return FileTypes.photo.contains(e) || FileTypes.raw.contains(e) || FileTypes.video.contains(e) || FileTypes.unsupported.contains(e)
     }
-    private static func isSidecar(_ u: URL) -> Bool { FileTypes.sidecar.contains(u.pathExtension.lowercased()) }
+    static func isSidecar(_ u: URL) -> Bool { FileTypes.sidecar.contains(u.pathExtension.lowercased()) }
     /// What is in the folder under the same name right now, for a photo that came later.
     private static func namesakes(_ files: [URL]) -> [String] {
         guard files.contains(where: isSidecar) else { return [] }
@@ -52,7 +61,16 @@ enum Engine {
     }
     /// The files without a sidecar that could also belong to another photo: IMG_1.xmp when there is an IMG_1.JPG and an IMG_1.PNG.
     static func own(_ files: [URL], _ known: Set<String>) -> [URL] {
-        known.isSubset(of: files.map(\.path)) ? files : files.filter { !isSidecar($0) }
+        guard files.contains(where: isSidecar) else { return files }
+        let mine = files.map(\.path)
+        return known.allSatisfy { k in mine.contains(k) || mine.contains { sameFile(k, $0) } } ? files : files.filter { !isSidecar($0) }
+    }
+    /// One file under two spellings: the same file on the same disk, or names this disk does not tell apart.
+    static func sameFile(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        var x = stat(), y = stat()
+        if lstat(a, &x) == 0, lstat(b, &y) == 0 { if x.st_dev != y.st_dev || x.st_ino != y.st_ino { return false }; if x.st_nlink == 1 { return true } }
+        return a.lowercased() == b.lowercased() && pathconf((b as NSString).deletingLastPathComponent, _PC_CASE_SENSITIVE) == 0
     }
 
     /// The same to the last byte. In big pieces: FileManager's own compare takes twenty times as long. A read that fails is a no.
@@ -153,6 +171,24 @@ enum Engine {
             return (u.rest, EngineError(text: "\(Problem(error).text(destination: dir, count: 1)) \(e.localizedDescription)"), u.left)
         }
         return (Delivery(mode: w.mode, folder: w.folder, files: done), nil, [])
+    }
+
+    /// Only some files of a photo are missing in the picks: those go again, next to the ones that are there and under the same name.
+    private static func fill(_ h: Delivery, _ missing: [URL], next: URL) -> (Delivery?, Error?, [String]) {
+        var d = h, left: [String] = []
+        do {
+            for u in missing {
+                let to = next.deletingPathExtension().appendingPathExtension(u.pathExtension), old = d.file(u)
+                var sent: SentFile?
+                if there(u.path) {
+                    let adopt = d.mode == .copy && there(to.path) && same(to.path, u.path)
+                    if !adopt { if d.mode == .move { try rename(u, to: to) } else { try copy(u, to: to, exact: false) } }
+                    let i = info(to.path) ?? (0, 0); sent = SentFile(from: u.path, to: to.path, size: i.size, mtime: i.mtime, adopted: adopt)
+                } else { left.append("\(to.lastPathComponent) is no longer where Sift put it") }       // the user has been told, it is not ours any more
+                d.files.removeAll { $0 == old }; if let sent { d.files.append(sent) }
+            }
+        } catch { return (d, error, left) }
+        return (d, nil, left)
     }
 
     /// Takes a delivery back. Returns the files that are still out if it stopped, why, and what it left where it is.

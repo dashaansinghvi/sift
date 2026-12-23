@@ -158,13 +158,81 @@ extension SelfTest {
         Engine.halfway = { if has(p, "RB.JPG") { put(rb, "RB.JPG", "another photo") } }
         mark(s, "RB.JPG", .pick); Engine.halfway = nil; ok(has(p, "RB.JPG") && s.problems == 1 && why(s).contains("RB.CR3") && why(s).contains("RB.JPG"), "6: a roll-back that fails is said, with the reason of both (\(why(s)))")
         ok(s.items.first { $0.name == "RB.JPG" }?.sent?.files.map(\.to) == [p.path + "/RB.JPG"], "6: and Sift still knows where the photo is")
-        chflags(rb.appendingPathComponent("RB.CR3").path, 0); s.resync(again: true); settle(s); ok(s.problems == 1 && text(rb, "RB.JPG") == "another photo", "6: Try again never overwrites (\(why(s)))")
-        try? fm.removeItem(at: rb.appendingPathComponent("RB.JPG")); s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, "RB.JPG") && has(p, "RB.CR3"), "6: with the name free again, Try again finishes the move (\(why(s)))"); s.putBack(); settle(s); ok(all(f) == r0, "6: and all goes home"); close(s)
+        chflags(rb.appendingPathComponent("RB.CR3").path, 0); s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, "RB.JPG") && has(p, "RB.CR3") && text(rb, "RB.JPG") == "another photo", "6: Try again finishes the move and never overwrites (\(why(s)))")
+        s.putBack(); settle(s); ok(s.problems == 1 && text(rb, "RB.JPG") == "another photo" && has(p, "RB.JPG"), "6: nor does the way home (\(why(s)))"); try? fm.removeItem(at: rb.appendingPathComponent("RB.JPG")); s.resync(again: true); settle(s); ok(all(f) == r0, "6: and all goes home"); close(s)
         // The Mac stopped between a JPG and its RAW.
         (s, f, p) = make("Half crash", .move) { put($0, raw, "raw") }; let k0 = all(f), count = s.items.count; mark(s, j[0], .pick); give(s, j[0], nil); s.saveNow(); close(s); try! fm.moveItem(at: p.appendingPathComponent(raw), to: f.appendingPathComponent(raw))
         s = Store(home: home); s.askRestored = { _ in false }; open(s, f); settle(s); ok(s.items.count == count && s.problems == 1 && why(s).contains(raw), "6: a crash between a JPG and its RAW is seen and counted (\(s.items.count) of \(count), \(why(s)))")
         s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, raw) && has(p, j[0]), "6: Try again finishes it"); s.putBack(); settle(s); ok(all(f) == k0 && ls(p).isEmpty, "6: and all goes home"); close(s)
         // the user threw a moved pick away himself: Try again lets go of it.
         (s, f, p) = make("Gone", .move); mark(s, j[0], .pick); try! fm.removeItem(at: p.appendingPathComponent(j[0])); mark(s, j[0], .none); ok(s.problems == 1, "6: a moved photo that is nowhere is a problem (\(why(s)))"); s.resync(again: true); settle(s); ok(s.problems == 0, "6: and Try again does not get stuck on it"); close(s)
+
+        // 7. The same photo in other capitals is not another photo. Two photos that differ only in capitals are, on a disk that tells them apart.
+        func again(_ s: Store, _ f: URL, restored: Bool = false) -> Store { s.saveNow(); close(s); let t = Store(home: home); t.askRestored = { _ in restored }; open(t, f); settle(t); return t }
+        func rename(_ f: URL, _ a: String, _ b: String) { precondition(Darwin.rename(f.path + "/" + a, f.path + "/" + b) == 0) }
+        let base = (j[0] as NSString).deletingPathExtension, low = base.lowercased(), cased = ProcessInfo.processInfo.environment["SIFT_CASED"].map { URL(fileURLWithPath: $0) }
+        func plain(_ d: URL) -> [String] { ls(d).map { $0.lowercased() }.sorted() }
+        for (what, renames) in [("the ending", [(j[0], base + ".jpg")]), ("the name", [(j[0], low + ".jpg"), (x[0], low + ".xmp"), (raw, low + ".cr3")]), ("the RAW", [(raw, base + ".cr3")]), ("the XMP", [(x[0], base + ".XMP")])] {
+            for later in [false, true] {
+                (s, f, p) = make("Capitals \(what) \(later)", .move) { put($0, x[0], "edits"); put($0, raw, "raw") }; s.setView(.one); s.finished = false; s.currentID = s.items.first { $0.name == j[0] }!.id; s.rate(3)
+                if later { s.saveNow(); close(s) }; for (a, b) in renames { rename(f, a, b) }; if later { s = Store(home: home); open(s, f); settle(s) }
+                s.toast = nil; mark(s, s.items.first { $0.name.lowercased() == j[0].lowercased() }!.name, .pick)
+                ok(plain(p) == [low + ".cr3", low + ".jpg", low + ".xmp"] && s.problems == 0 && !said(s).contains("stays"), "7: other capitals in \(what), \(later ? "between two sessions" : "while Sift is open"): the XMP goes with its photo \(ls(p)) (\(said(s)))")
+                s = again(s, f); ok(s.problems == 0 && s.deliveredCount == 1 && s.items.count == j.count, "7: and after reopening nothing is wrong (\(s.items.count) items, \(why(s)))")
+                s.putBack(); settle(s); ok(ls(p).isEmpty && plain(f).contains(low + ".xmp") && s.problems == 0, "7: and all goes home"); close(s)
+            }
+        }
+        if let cased {
+            (s, f, p) = make("Two by capitals", .move, on: cased) { photo(1, $0, base + ".jpg"); put($0, x[0], "edits") }; s.changeSending(dest: cased.appendingPathComponent("two picks"), mode: .move); mark(s, base + ".jpg", .pick); mark(s, j[0], .pick)
+            ok(text(f, x[0]) == "edits" && !has(f, j[0]) && !has(f, base + ".jpg"), "7: two photos that differ only in capitals share the XMP, it stays (\(said(s)))"); close(s)
+            (s, f, p) = make("Renamed there", .move, on: cased) { put($0, x[0], "edits") }; let q = cased.appendingPathComponent("renamed picks"); s.changeSending(dest: q, mode: .move); s.setView(.one); s.finished = false; s.currentID = s.items.first { $0.name == j[0] }!.id; s.rate(3); s.saveNow(); close(s)
+            rename(f, j[0], base + ".jpg"); s = Store(home: home); open(s, f); settle(s); mark(s, base + ".jpg", .pick); ok(ls(q) == [base + ".jpg", x[0]], "7: on such a disk the old name of the same photo does not count either \(ls(q)) (\(said(s)))"); close(s)
+        }
+
+        // 8. Delivered means every file of the photo is there: in the count, on Done, after reopening, and for Try again.
+        func cmdR(_ s: Store) -> Bool { let used = s.key("r", code: 15, cmd: true, shift: false, alt: false); settle(s); return used }
+        func short(_ s: Store, _ what: String, _ file: String = raw) { ok(s.problems == 1 && s.deliveredCount == 0 && why(s).contains(file), "8: \(what): one problem, not delivered, the file is named (\(s.problems), \(s.deliveredCount), \(why(s)))") }
+        func whole(_ s: Store, _ p: URL, _ want: [String], _ what: String) { ok(cmdR(s) && ls(p) == want && s.problems == 0 && s.deliveredCount == 1, "8: \(what): ⌘R sends the missing file \(ls(p)) (\(s.problems), \(s.deliveredCount), \(why(s)))"); ok(!cmdR(s), "8: and then ⌘R has nothing left to do") }
+        let both = [raw, j[0]]
+        // The way back of the JPG was closed while its RAW could not be read.
+        (s, f, p) = make("Copy half", .copy) { put($0, raw, "raw") }; var e0 = all(f); chmod(f.path + "/" + raw, 0); Engine.bin = { _ in throw NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM)) }
+        mark(s, j[0], .pick); Engine.bin = bin; chmod(f.path + "/" + raw, 0o644); ok(ls(p) == [j[0]] && s.problems == 1 && s.deliveredCount == 0, "8: a copy that stopped half way counts as a problem (\(why(s)))")
+        s = again(s, f); short(s, "a half copy, after reopening"); whole(s, p, both, "a half copy"); s.putBack(); settle(s); ok(ls(p).isEmpty && all(f) == e0, "8: and all goes back"); close(s)
+        for m in [SendMode.copy, .move] {
+            // Only the RAW or the XMP is gone from the picks: deleted there, or dragged home.
+            for file in [raw, x[0]] {
+                (s, f, p) = make("Lost \(m.rawValue) \(file)", m) { put($0, raw, "raw"); put($0, x[0], "edits") }; e0 = all(f); let n = s.items.count, three = [raw, j[0], x[0]]; mark(s, j[0], .pick); ok(s.deliveredCount == 1, "8: \(m.rawValue): delivered")
+                if m == .copy { try! fm.removeItem(at: p.appendingPathComponent(file)) } else { try! fm.moveItem(at: p.appendingPathComponent(file), to: f.appendingPathComponent(file)) }
+                ok(s.deliveredCount == 0, "8: \(m.rawValue): \(file) gone from the picks while Sift is open: not delivered any more")
+                s = again(s, f); ok(s.items.count == n, "8: \(m.rawValue): still \(n) photos in the list (\(s.items.count))"); short(s, "\(m.rawValue), \(file) gone, after reopening", file); whole(s, p, three, "\(m.rawValue), \(file) gone")
+                s = again(s, f); ok(s.problems == 0 && s.deliveredCount == 1, "8: and that is written down"); s.putBack(); settle(s); ok(ls(p).isEmpty && all(f) == e0 && s.problems == 0, "8: and all goes back (\(why(s)))"); close(s)
+            }
+        }
+        // The same without reopening.
+        for m in [SendMode.copy, .move] {
+            (s, f, p) = make("Lost open \(m.rawValue)", m) { put($0, raw, "raw") }; mark(s, j[0], .pick); if m == .copy { try! fm.removeItem(at: p.appendingPathComponent(raw)) } else { try! fm.moveItem(at: p.appendingPathComponent(raw), to: f.appendingPathComponent(raw)) }
+            whole(s, p, both, "\(m.rawValue), RAW gone while Sift is open"); close(s)
+        }
+        // His edited JPG in the picks is not doubled and not touched when the RAW is sent again, also under a " 2" name.
+        (s, f, p) = make("Edited pair", .copy) { put($0, raw, "raw") }; put(p, j[0], "someone else"); mark(s, j[0], .pick); let two = base + " 2.JPG", tworaw = base + " 2.CR3"; put(p, two, "their edit"); try! fm.removeItem(at: p.appendingPathComponent(tworaw)); s = again(s, f)
+        short(s, "the RAW of an edited pick gone"); whole(s, p, [tworaw, two, j[0]], "an edited pick"); ok(text(p, two) == "their edit" && text(p, j[0]) == "someone else" && text(p, tworaw) == "raw", "8: their edit is untouched, the RAW has the matching name"); close(s)
+        // The RAW never went, and another file has its name by now.
+        (s, f, p) = make("Name gone", .copy) { put($0, raw, "raw") }; mark(s, j[0], .pick); s.items.first { $0.name == j[0] }!.sent!.files.removeAll { $0.from.hasSuffix(raw) }; put(p, raw, "strange"); s = again(s, f); _ = cmdR(s)
+        ok(text(p, raw) == "strange" && has(p, j[0]) && s.problems == 1 && s.deliveredCount == 0 && why(s).contains("already"), "8: a file with the RAW's name is not overwritten (\(why(s)))"); close(s)
+        // Moved, and the user threw the RAW away in the picks: the user is told once, Try again lets go of it.
+        (s, f, p) = make("RAW thrown away", .move) { put($0, raw, "raw") }; mark(s, j[0], .pick); try! fm.removeItem(at: p.appendingPathComponent(raw)); s = again(s, f); short(s, "a moved RAW that is nowhere"); s.toast = nil; ok(cmdR(s) && ls(p) == [j[0]] && !has(f, j[0]) && s.problems == 0 && s.deliveredCount == 1 && said(s).contains(raw), "8: Try again lets go of it and says so (\(said(s)))")
+        s = again(s, f); ok(s.problems == 0 && s.deliveredCount == 1, "8: and does not ask again"); s.putBack(); settle(s); ok(has(f, j[0]) && s.problems == 0, "8: and the photo goes home (\(why(s)))"); close(s)
+        // Rejects are moved too.
+        (s, f, p) = make("Reject half", .move, rejects: true) { put($0, raw, "raw") }; mark(s, j[0], .reject); let rj = URL(fileURLWithPath: f.path + " rejected"); ok(ls(rj) == both, "8: a reject moves with its RAW"); try! fm.moveItem(at: rj.appendingPathComponent(raw), to: f.appendingPathComponent(raw)); s = again(s, f)
+        ok(s.problems == 1 && why(s).contains(raw), "8: a reject without its RAW counts too (\(why(s)))"); ok(cmdR(s) && ls(rj) == both && s.problems == 0, "8: and ⌘R finishes it"); close(s)
+        // Lightroom writes an XMP next to the original after the copy was made: that is not a delivery gone wrong. One that was there before is.
+        (s, f, p) = make("New XMP", .copy); mark(s, j[0], .pick); spin(1.1); put(f, x[0], "new"); s = again(s, f); ok(s.problems == 0 && s.deliveredCount == 1, "8: an XMP file made after the copy is no problem (\(why(s)))"); s = again(s, f); ok(s.problems == 0 && s.deliveredCount == 1, "8: also the next time (\(why(s)))"); close(s)
+        (s, f, p) = make("Old XMP", .copy) { put($0, x[0], "edits") }; spin(1.1); mark(s, j[0], .pick); let it = s.items.first { $0.name == j[0] }!; it.sent!.files.removeAll { $0.from.hasSuffix(".xmp") }; try! fm.removeItem(at: p.appendingPathComponent(x[0])); s = again(s, f); short(s, "an XMP that never went", x[0]); whole(s, p, [j[0], x[0]], "an XMP that never went"); close(s)
+        // Opened from Finder nothing is sent by itself, but the count is true. And a copy that could not be taken back is still told.
+        (s, f, p) = make("From Finder", .copy) { put($0, raw, "raw") }; mark(s, j[0], .pick); Engine.bin = { u in if u.lastPathComponent == raw { throw NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM)) }; try bin(u) }; mark(s, j[0], .none); Engine.bin = bin; s.saveNow(); close(s)
+        s = Store(home: home); var up = false; s.open(f, reconcileOnOpen: false) { up = true }; while !up { spin(0.02) }; ok(s.problems == 1 && why(s).contains(raw) && has(p, raw), "8: a copy that is still there after unpicking is told, also when opened from Finder (\(why(s)))"); ok(cmdR(s) && ls(p).isEmpty && s.problems == 0, "8: and ⌘R takes it back"); close(s)
+        // Two files that went their own way: the words fit.
+        (s, f, p) = make("Two gone", .move) { put($0, raw, "raw"); put($0, x[0], "e") }; mark(s, j[0], .pick); for n in [raw, x[0]] { try! fm.removeItem(at: p.appendingPathComponent(n)) }; s = again(s, f); s.toast = nil; _ = cmdR(s); ok(said(s).contains("no longer where Sift put it") && !said(s).contains("stayed") && said(s).contains("1 more file"), "8: two files that are nowhere (\(said(s)))"); close(s)
+        if let disk { let l = root.appendingPathComponent("disk link"); try! fm.createSymbolicLink(at: l, withDestinationURL: disk); ok(Problem.full.text(destination: l, count: 1).contains(Store.volumeName(disk)) && Store.volumeName(l) == Store.volumeName(disk) && Store.volumeName(l) != Store.volumeName(root), "8: a full disk behind a folder link has its own name (\(Problem.full.text(destination: l, count: 1)))") }
     }
 }

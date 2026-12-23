@@ -58,7 +58,7 @@ struct Done: View {
                     Text(s.mode == .copy ? "Copies sent. Originals stayed in place." : "Originals moved to the picks folder.")
                         .font(Theme.meta).foregroundStyle(Theme.textSecondary)
                 } else {
-                    Text("\(kept - sent) picks waiting to be \(s.pastTense)").font(Theme.bodyStrong)
+                    Text("\(Fmt.plural(kept - sent, "pick")) waiting to be \(s.pastTense)").font(Theme.bodyStrong)
                     action("Send again", "⌘R") { s.resync(again: true) }
                 }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)

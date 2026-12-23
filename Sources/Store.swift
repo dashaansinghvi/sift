@@ -155,7 +155,7 @@ final class Store: ObservableObject {
     var onCameraCard: Bool { cardVolume != nil }
     var sourceName: String { cardVolume.map(Self.volumeName) ?? source.lastPathComponent }
     static func volumeName(_ url: URL) -> String {
-        (try? url.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
+        (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? url.lastPathComponent
     }
     var destinationPath: String { (dest.path as NSString).abbreviatingWithTildeInPath }
     var destinationLabel: String { "Picks → \(dest.lastPathComponent) (\(pastTense))" }
@@ -169,8 +169,15 @@ final class Store: ObservableObject {
     var deliveredCount: Int {
         picked.filter { item in
             guard let sent = item.sent, let wanted = want(item) else { return false }
-            return item.problem == nil && sent.folder == wanted.folder && sent.mode == wanted.mode
+            return item.problem == nil && sent.folder == wanted.folder && sent.mode == wanted.mode && (pending > 0 || missing(item) == nil)     // the disk is asked once all is sent
         }.count
+    }
+    /// A file of this photo that is not with it where Sift sent it. The one question behind every count, message and Try again.
+    private func missing(_ i: Item) -> URL? {
+        guard let s = i.sent, let main = s.files.first else { return nil }
+        let own = s.mode == .move ? Engine.own(i.files, family[Engine.stem(i.files[0].path)] ?? []) : i.files
+        // An XMP file another app made after the copy was sent is no missing file.
+        return s.missing(own).first { u in !(s.mode == .copy && Engine.isSidecar(u) && s.file(u) == nil && Engine.made(u.path, after: main.to)) }
     }
     var problem: Problem? { sourceProblem ?? items.lazy.compactMap { self.deliveryProblems[$0.id] }.first }
     /// The problem to put a banner up for, anywhere: not one the user has dismissed.
@@ -319,7 +326,12 @@ final class Store: ObservableObject {
         }
         var all = r.items, restored: [Item] = [], lost = 0
         family = [:]
-        for p in r.items.flatMap({ $0.files.map(\.path) }) + r.unsupported + (old?.records.values.flatMap(\.files) ?? []) where Engine.isMedia(p) { family[Engine.stem(p), default: []].insert(p) }
+        let near = Dictionary(grouping: r.items) { Engine.stem($0.files[0].path) }
+        // Names the session has for a photo that is here, maybe in other capitals by now, are no other photos.
+        let others = (old?.records ?? [:]).filter { id, rec in
+            !(near[Engine.stem(rec.files[0])] ?? []).contains { $0.stamp == rec.stamp && ($0.id == id || !Engine.there(rec.files[0])) && !(rec.sent?.files.contains { rec.sent?.mode == .move && Engine.there($0.to) } ?? false) }
+        }
+        for p in r.items.flatMap({ $0.files.map(\.path) }) + r.unsupported + others.values.flatMap(\.files) where Engine.isMedia(p) { family[Engine.stem(p), default: []].insert(p) }
         let seen = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for (id, rec) in old?.records ?? [:] {
             if let it = seen[id] {
@@ -337,7 +349,7 @@ final class Store: ObservableObject {
             } else if let s = rec.sent, s.mode == .move, let f = s.files.first, Engine.there(f.to) {
                 let it = Item(id: id, files: rec.files.map { URL(fileURLWithPath: $0) }, kind: rec.kind, meta: rec.meta, stamp: rec.stamp)
                 it.mark = rec.mark; it.stars = rec.stars; it.album = rec.album; it.sent = s
-                add(it, to: &all, old)
+                add(it, to: &all, near, old)
             } else { stale[id] = rec; if rec.sent?.mode == .move { lost += 1 } }
         }
         guard !all.isEmpty else {
@@ -360,7 +372,11 @@ final class Store: ObservableObject {
             if !Engine.sameDisk(src, rejectsFolder) { moveRejects = false }
         }
         multiDay = Set(all.map(\.dayKey)).count > 1; momentTotal = Set(all.map(\.moment)).count
-        findStrays(old)
+        findStrays(near, old)
+        for i in items where i.problem == nil && i.sent != nil {
+            if want(i) == nil { if let f = i.sent?.files.first(where: { !$0.adopted && Engine.there($0.to) }) { still(i, f) } }
+            else if let u = missing(i) { trouble(i, "\(u.lastPathComponent) is not in \(URL(fileURLWithPath: i.sent!.folder).lastPathComponent) with \(i.name).") }
+        }
         if copyOnly { mode = .copy; moveRejects = false }
         recompute()
         currentID = old?.current.flatMap { byID[$0]?.id } ?? visible.first?.id
@@ -388,7 +404,7 @@ final class Store: ObservableObject {
     }
     static func gone(_ i: Item) -> String { "\(i.name) is no longer in the picks folder" }
     /// If the Mac stopped in the middle of a move, the file is in the picks folder but nobody wrote that down. Find it again.
-    private func findStrays(_ old: SessionFile?) {
+    private func findStrays(_ near: [String: [Item]], _ old: SessionFile?) {
         for (id, r) in stale where r.sent == nil && r.mark != .none {
             let it = Item(id: id, files: r.files.map { URL(fileURLWithPath: $0) }, kind: r.kind, meta: r.meta, stamp: r.stamp)
             it.mark = r.mark; it.stars = r.stars; it.album = r.album
@@ -400,28 +416,24 @@ final class Store: ObservableObject {
             }
             guard let main = sent.first, main.from == r.files[0], "\(main.size)-\(Int(main.mtime))" == r.stamp else { continue }
             it.sent = Delivery(mode: .move, folder: w.folder, files: sent)
-            add(it, to: &items, old); byID[id] = it; stale[id] = nil
+            add(it, to: &items, near, old); byID[id] = it; stale[id] = nil
         }
         byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         Scanner.assignMoments(items)
     }
     /// A photo that is out, from the session. A file of it that is still here is not a photo of its own.
-    private func add(_ it: Item, to all: inout [Item], _ old: SessionFile?) {
-        let mine = Set(it.files.map(\.path))
-        all.removeAll { old?.records[$0.id] == nil && mine.isSuperset(of: $0.files.map(\.path)) }
+    private func add(_ it: Item, to all: inout [Item], _ near: [String: [Item]], _ old: SessionFile?) {
+        for i in near[Engine.stem(it.files[0].path)] ?? [] where old?.records[i.id] == nil && i.files.allSatisfy({ u in it.files.contains { Engine.sameFile($0.path, u.path) } }) { all.removeAll { $0 === i } }
         all.append(it)
-        // Out only in part: Sift was stopped between two files of one photo.
-        if let s = it.sent, let f = Engine.own(it.files, family[Engine.stem(it.files[0].path)] ?? []).first(where: { u in !s.files.contains { $0.from == u.path } && Engine.there(u.path) }) {
-            trouble(it, "\(f.lastPathComponent) did not move with \(it.name).")
-        }
     }
     /// The photo is home, but not all of its files are.
     private func half(_ i: Item, _ files: [URL], _ sent: Delivery) -> Item {
         let it = Item(id: i.id, files: files, kind: i.kind, meta: i.meta, stamp: i.stamp)
         it.mark = i.mark; it.stars = i.stars; it.album = i.album; it.sent = sent
-        trouble(it, "\(URL(fileURLWithPath: sent.files[0].to).lastPathComponent) is still in \(URL(fileURLWithPath: sent.folder).lastPathComponent).")
+        still(it, sent.files[0])
         return it
     }
+    private func still(_ i: Item, _ f: SentFile) { let u = URL(fileURLWithPath: f.to); trouble(i, "\(u.lastPathComponent) is still in \(u.deletingLastPathComponent().lastPathComponent).") }
     private func trouble(_ i: Item, _ text: String) { i.problem = text; deliveryProblems[i.id] = .other(text) }
     func start() {
         let d = UserDefaults.standard
@@ -879,7 +891,7 @@ final class Store: ObservableObject {
                 if self.pending == 0 {
                     self.transferName = nil
                     // Files that stayed where they are, said once when all is done.
-                    if let first = self.left.first { self.say(first + "." + (self.left.count > 1 ? " \(Fmt.plural(self.left.count - 1, "more file")) stayed too." : ""), long: true); self.left = [] }
+                    if let first = self.left.first { self.say(first + (self.left.count > 1 ? " (and \(Fmt.plural(self.left.count - 1, "more file")))." : "."), long: true); self.left = [] }
                 }
                 self.deliveryProblems[i.id] = err.map(Problem.init)
                 if err != nil { self.dismissedProblem = nil }
@@ -893,7 +905,7 @@ final class Store: ObservableObject {
         for i in items {
             let w = want(i)
             if w == nil && i.sent == nil && i.problem == nil && fileJobs[i.id] == nil { continue }
-            if fileJobs[i.id] == nil, let w, let s = i.sent, w.mode == s.mode, w.folder == s.folder, !again || (i.problem == nil && s.whole) { continue }
+            if fileJobs[i.id] == nil, let w, let s = i.sent, w.mode == s.mode, w.folder == s.folder, !again || (i.problem == nil && missing(i) == nil) { continue }
             sync(i, again: again)
         }
     }

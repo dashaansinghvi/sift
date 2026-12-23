@@ -47,9 +47,9 @@ struct Delivery: Codable, Equatable {
     var mode: SendMode
     var folder: String
     var files: [SentFile]
-    /// Every file is where Sift put it.
-    var whole: Bool { files.allSatisfy { Engine.there($0.to) } }
-    func covers(_ own: [URL]) -> Bool { Set(own.map(\.path)).isSubset(of: files.map(\.from)) }
+    func file(_ u: URL) -> SentFile? { files.first { $0.from == u.path } ?? files.first { Engine.sameFile($0.from, u.path) } }
+    /// The files of the photo that are not where they should be. Delivered means: none. One that is nowhere and was never sent does not count.
+    func missing(_ own: [URL]) -> [URL] { own.filter { u in file(u).map { !Engine.there($0.to) } ?? Engine.there(u.path) } }
 }
 struct Want: Equatable { var mode: SendMode; var folder: String }
 

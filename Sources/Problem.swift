@@ -35,7 +35,7 @@ enum Problem: Equatable {
             while ancestor.path != "/", !FileManager.default.fileExists(atPath: ancestor.path) {
                 ancestor.deleteLastPathComponent()
             }
-            let volume = (try? ancestor.resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? name
+            let volume = (try? ancestor.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeNameKey]).volumeName) ?? name
             return "Not enough space on \(volume). \(Fmt.plural(count, "pick is", "picks are")) waiting."
         case .missing: return "\(Fmt.plural(count, "pick is", "picks are")) no longer in the picks folder."
         case .other(let text): return text
