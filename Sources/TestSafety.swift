@@ -164,7 +164,7 @@ extension SelfTest {
         (s, f, p) = make("Half crash", .move) { put($0, raw, "raw") }; let k0 = all(f), count = s.items.count; mark(s, j[0], .pick); give(s, j[0], nil); s.saveNow(); close(s); try! fm.moveItem(at: p.appendingPathComponent(raw), to: f.appendingPathComponent(raw))
         s = Store(home: home); s.askRestored = { _ in false }; open(s, f); settle(s); ok(s.items.count == count && s.problems == 1 && why(s).contains(raw), "6: a crash between a JPG and its RAW is seen and counted (\(s.items.count) of \(count), \(why(s)))")
         s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, raw) && has(p, j[0]), "6: Try again finishes it"); s.putBack(); settle(s); ok(all(f) == k0 && ls(p).isEmpty, "6: and all goes home"); close(s)
-        // the user threw a moved pick away himself: Try again lets go of it.
+        // The user threw a moved pick away in Finder: Try again lets go of it.
         (s, f, p) = make("Gone", .move); mark(s, j[0], .pick); try! fm.removeItem(at: p.appendingPathComponent(j[0])); mark(s, j[0], .none); ok(s.problems == 1, "6: a moved photo that is nowhere is a problem (\(why(s)))"); s.resync(again: true); settle(s); ok(s.problems == 0, "6: and Try again does not get stuck on it"); close(s)
 
         // 7. The same photo in other capitals is not another photo. Two photos that differ only in capitals are, on a disk that tells them apart.
@@ -213,7 +213,7 @@ extension SelfTest {
             (s, f, p) = make("Lost open \(m.rawValue)", m) { put($0, raw, "raw") }; mark(s, j[0], .pick); if m == .copy { try! fm.removeItem(at: p.appendingPathComponent(raw)) } else { try! fm.moveItem(at: p.appendingPathComponent(raw), to: f.appendingPathComponent(raw)) }
             whole(s, p, both, "\(m.rawValue), RAW gone while Sift is open"); close(s)
         }
-        // His edited JPG in the picks is not doubled and not touched when the RAW is sent again, also under a " 2" name.
+        // An edited JPG in the picks is not doubled and not touched when the RAW is sent again, also under a " 2" name.
         (s, f, p) = make("Edited pair", .copy) { put($0, raw, "raw") }; put(p, j[0], "someone else"); mark(s, j[0], .pick); let two = base + " 2.JPG", tworaw = base + " 2.CR3"; put(p, two, "their edit"); try! fm.removeItem(at: p.appendingPathComponent(tworaw)); s = again(s, f)
         short(s, "the RAW of an edited pick gone"); whole(s, p, [tworaw, two, j[0]], "an edited pick"); ok(text(p, two) == "their edit" && text(p, j[0]) == "someone else" && text(p, tworaw) == "raw", "8: their edit is untouched, the RAW has the matching name"); close(s)
         // The RAW never went, and another file has its name by now.

@@ -130,7 +130,7 @@ Click **Change…** in Setup or the **Picks → ...** popover to pick another de
 
 **Copy vs Move:**
 - **Copy** (default) copies picks and their RAW/sidecar/Live Photo companions to the picks folder and leaves originals untouched.
-- **Move** moves the original files into the picks folder. It works only when both folders are on the same disk; for another disk, use Copy. A sidecar file that another photo with the same name could also use stays where it is. Rejects stay put unless you turn on **Move rejects**, which sends them to `<Folder name> rejected`.
+- **Move** moves the original files into the picks folder. It works only when both folders are on the same disk; for another disk, use Copy. A sidecar file that another photo with the same name could also use stays where it is. Rejects stay put unless you turn on **Move rejects**, which sends them to `<Folder name> rejected`, also only on the same disk.
 - You can switch destination, Copy/Move, Move rejects, or subfolder sorting mid-session from the **Picks → ...** pill. Sift re-files earlier picks to match.
 
 **Camera cards:**
