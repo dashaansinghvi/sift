@@ -21,11 +21,17 @@ Down drops the whole burst. Return keeps the frame you are on and drops the rest
 | ↓ | None of these |
 | Return | Only this one |
 
+## Compare any photos.
+
+V pins one and the arrows change the other. In All, choose up to four and press C.
+
 Every other key and view is in [docs/tutorial.md](docs/tutorial.md).
 
 ## Originals stay where they are.
 
 By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac.
+
+When you are done, T moves the dropped photos to the Trash. The app asks first, and Command-Z brings them back while the folder is open.
 
 ## Open it the first time.
 
@@ -45,7 +51,7 @@ xattr -dr com.apple.quarantine /Applications/Sift.app
 
 ## What it does not do.
 
-No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. Apple Silicon only. Tested so far on macOS 27.
+No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. It does not write to your photos or XMP files: stars stay in the app. Apple Silicon only. Version 1.1.0 is tested so far only on macOS 27, and not yet with a real camera card or real RAW files.
 
 ## Build and run
 
@@ -67,10 +73,12 @@ Ad-hoc builds get a fresh signature each time, so macOS asks for folder access a
 
 ```sh
 ./build.sh test
-build/SiftTest.app/Contents/MacOS/Sift --selftest <empty folder> <folder of 24 JPGs with bursts> [mounted test card folder]
+build/SiftTest.app/Contents/MacOS/Sift --selftest <empty folder> <folder of 24 JPGs with bursts> [mounted test card folder] [HFS+ test disk]
 ```
 
-The self-test checks culling, keys, undo/redo, and file safety on copies. `Sources/Engine.swift` is the only code that touches your photo files. Choices stay in `~/Library/Application Support/Sift`.
+The self-test checks culling, keys, undo/redo, compare, the Trash and file safety on copies. The full count, 1,295 checks, also needs three more test disks: set `SIFT_CASED` (case-sensitive APFS), `SIFT_FAT` and `SIFT_EXFAT` to where they are mounted. Tests use a Trash of their own, never yours.
+
+`Sources/Disk.swift` is the only code that changes files, and the test build stops if another file tries. `Sources/Family.swift` decides which sidecar belongs to which photo. Choices stay in `~/Library/Application Support/Sift`.
 
 ## Feedback
 
@@ -80,4 +88,4 @@ The self-test checks culling, keys, undo/redo, and file safety on copies. `Sourc
 
 MIT. See [LICENSE](LICENSE).
 
-Photos by [Daniel Ramirez](https://commons.wikimedia.org/wiki/File:South_Swell_Surf_(6-4-13-6-5-13)_-_Bowls_(9178903979).jpg), "South Swell Surf", [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons. Scaled and cropped. The site's fonts are Instrument Sans and Geist Mono, both under the SIL Open Font License ([docs/fonts](docs/fonts)).
+Photos by [Daniel Ramirez](https://commons.wikimedia.org/wiki/File:South_Swell_Surf_(6-4-13-6-5-13)_-_Bowls_(9178903979).jpg), "South Swell Surf", [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), via Wikimedia Commons. Scaled and cropped. The app's and the site's fonts are Instrument Sans and Geist Mono, both under the SIL Open Font License ([Fonts](Fonts), [docs/fonts](docs/fonts)).
