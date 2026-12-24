@@ -1,12 +1,14 @@
-# Sift
+<p align="center"><img src="docs/img/icon-180.png" width="96" height="96" alt=""></p>
+<h1 align="center">Sift</h1>
+<p align="center"><b>Keep the one.</b><br>A free Mac app for choosing photos and videos before you edit.<br>One key drops a whole burst. One key keeps the best frame.</p>
+<p align="center"><b><a href="https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip">Download for Mac</a></b> · <a href="https://dashaansinghvi.github.io/sift/">Film with sound</a> · <a href="docs/tutorial.md">Tutorial</a> · <a href="https://github.com/dashaansinghvi/sift/releases/latest">What's new</a> · <a href="https://github.com/dashaansinghvi/sift/issues/new/choose">Tell us what's wrong</a></p>
+<p align="center">Apple chip (M1 or later) · macOS 14 or later · about 1.5 MB · no account · MIT</p>
 
-**Keep the one.**
+[![Six seconds of the launch film: Down drops a burst of three surf photos, Return keeps one](docs/img/burst.webp)](https://dashaansinghvi.github.io/sift/)
 
-A free Mac app for choosing photos. One key keeps the best frame of a burst. One key drops them all.
+Opens RAW, RAW + JPEG pairs, JPEG, HEIC and video. It's new and looking for its first testers: try it on a copy of one shoot and [tell us what's annoying or missing](https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml).
 
-[Download for Mac](https://github.com/dashaansinghvi/sift/releases/latest/download/Sift.zip). Free. Apple Silicon. macOS 14 or later.
-
-[![The app showing three photos of one burst side by side](docs/img/moment-1280.webp)](https://dashaansinghvi.github.io/sift/)
+![The app showing three photos of one burst side by side](docs/img/moment-1280.webp)
 
 ## A burst is one moment.
 
@@ -29,7 +31,7 @@ Every other key and view is in [docs/tutorial.md](docs/tutorial.md).
 
 ## Originals stay where they are.
 
-By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac.
+By default, picks are copied to a folder next to your shoot. Nothing leaves your Mac. (One exception, only when you click it: the Map button in Info opens Apple Maps at the place in the photo.)
 
 Want the dropped photos gone? T moves them to the Trash. The app asks first, and Command-Z brings them back while the folder is open.
 
@@ -80,7 +82,9 @@ The self-test checks culling, keys, undo/redo, compare, the Trash and file safet
 
 `Sources/Disk.swift` is the only code that changes files, and the test build stops if another file tries. `Sources/Family.swift` decides which sidecar belongs to which photo. Choices stay in `~/Library/Application Support/Sift`.
 
-## Feedback
+## Help make it better
+
+Reports and ideas are welcome, and so is code: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [Site](https://dashaansinghvi.github.io/sift/) · [Send feedback](https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml) · [Report a bug](https://github.com/dashaansinghvi/sift/issues/new/choose)
 
