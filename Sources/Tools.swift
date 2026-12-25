@@ -122,6 +122,8 @@ enum Pixels {
         let k = min(1, 2400 / CGFloat(max(img.width, img.height))), w = Int(CGFloat(img.width) * k), h = Int(CGFloat(img.height) * k)
         guard w > 8, h > 8, let src = context(w, h), let out = context(w, h) else { return nil }
         src.interpolationQuality = .high; src.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        // The drawing owns these bytes, so it has to outlive the last read.
+        defer { withExtendedLifetime((src, out)) {} }
         guard let s = src.data?.assumingMemoryBound(to: UInt8.self), let o = out.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         memset(o, 0, w * h * 4)
         func put(_ i: Int, _ r: UInt8, _ g: UInt8, _ b: UInt8) { o[i] = r; o[i + 1] = g; o[i + 2] = b; o[i + 3] = 255 }
@@ -149,6 +151,7 @@ enum Pixels {
         let w = min(400, img.width), h = max(1, img.height * w / max(1, img.width))
         guard let c = context(w, h) else { return nil }
         c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        defer { withExtendedLifetime(c) {} }
         guard let s = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         var b = [[Float]](repeating: [Float](repeating: 0, count: 128), count: 3), hi = 0, lo = 0
         for p in 0..<(w * h) {
@@ -193,21 +196,21 @@ final class InfoModel: ObservableObject {
             func num(_ k: CFString) -> Double? { (e[k] as? NSNumber)?.doubleValue }
             add("Camera", m.camera)
             add("Lens", (e[kCGImagePropertyExifLensModel] as? String) ?? (x[kCGImagePropertyExifAuxLensModel] as? String))
-            add("Shutter", m.shutter.map { $0 >= 0.4 ? String(format: "%.1f s", $0) : "1/\(Int((1 / $0).rounded())) s" })
+            add("Shutter", Fmt.shutter(m.shutter).map { $0 + " s" })
             add("Aperture", m.f.map { "f/" + String(format: "%g", ($0 * 10).rounded() / 10) })
             add("ISO", m.iso.map(String.init))
-            add("Focal length", m.focal.map { f in "\(Int(f)) mm" + (num(kCGImagePropertyExifFocalLenIn35mmFilm).map { Int($0) != Int(f) ? " (\(Int($0)) mm full frame)" : "" } ?? "") })
+            add("Focal length", m.focal.map { f in "\(Fmt.whole(f)) mm" + (num(kCGImagePropertyExifFocalLenIn35mmFilm).map { Fmt.whole($0) != Fmt.whole(f) ? " (\(Fmt.whole($0)) mm full frame)" : "" } ?? "") })
             add("Exposure", num(kCGImagePropertyExifExposureBiasValue).map { abs($0) < 0.05 ? "0 EV" : String(format: "%+.1f EV", $0) })
-            add("Mode", num(kCGImagePropertyExifExposureProgram).flatMap { [1: "Manual", 2: "Auto program", 3: "Aperture priority", 4: "Shutter priority"][Int($0)] })
-            add("Metering", num(kCGImagePropertyExifMeteringMode).flatMap { [1: "Average", 2: "Centre weighted", 3: "Spot", 4: "Multi spot", 5: "Whole scene", 6: "Partial"][Int($0)] })
+            add("Mode", num(kCGImagePropertyExifExposureProgram).flatMap { [1: "Manual", 2: "Auto program", 3: "Aperture priority", 4: "Shutter priority"][Fmt.whole($0)] })
+            add("Metering", num(kCGImagePropertyExifMeteringMode).flatMap { [1: "Average", 2: "Centre weighted", 3: "Spot", 4: "Multi spot", 5: "Whole scene", 6: "Partial"][Fmt.whole($0)] })
             add("White balance", num(kCGImagePropertyExifWhiteBalance).map { $0 == 0 ? "Auto" : "Manual" })
-            add("Flash", num(kCGImagePropertyExifFlash).map { Int($0) & 1 == 1 ? "Fired" : "Off" })
+            add("Flash", num(kCGImagePropertyExifFlash).map { Fmt.whole($0) & 1 == 1 ? "Fired" : "Off" })
             add("Colour", p[kCGImagePropertyProfileName] as? String)
             if let g = p[kCGImagePropertyGPSDictionary] as? [CFString: Any], let la = (g[kCGImagePropertyGPSLatitude] as? NSNumber)?.doubleValue, let lo = (g[kCGImagePropertyGPSLongitude] as? NSNumber)?.doubleValue, la != 0 || lo != 0 {
                 place = CLLocationCoordinate2D(latitude: (g[kCGImagePropertyGPSLatitudeRef] as? String) == "S" ? -la : la, longitude: (g[kCGImagePropertyGPSLongitudeRef] as? String) == "W" ? -lo : lo)
             }
         }
-        if m.w > 0 { add("Size", "\(m.w) × \(m.h)" + (kind == .photo ? String(format: "  (%.0f MP)", Double(m.w * m.h) / 1_000_000) : "")) }
+        if m.w > 0 { add("Size", "\(m.w) × \(m.h)" + (kind == .photo ? String(format: "  (%.0f MP)", Double(m.w) * Double(m.h) / 1_000_000) : "")) }
         let bytes = files.compactMap { f in Engine.info(f.path)?.size }.reduce(0, +)
         add("File", ByteCountFormatter.string(fromByteCount: bytes > 0 ? bytes : Engine.info(u.path)?.size ?? 0, countStyle: .file) + ", " + files.map { $0.pathExtension.uppercased() }.joined(separator: " + "))
         add("Folder", u.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))

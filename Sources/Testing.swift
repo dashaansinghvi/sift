@@ -25,8 +25,9 @@ enum SelfTest {
     }
 
     static func run() {
+        if ProcessInfo.processInfo.environment["SIFT_STRESS"] != nil { Stress.ready = { $0.askTrash = { _ in true } }; Fonts.register(); Stress.run() }
         // A failing test ends quietly instead of showing "Sift quit unexpectedly".
-        for s in [SIGTRAP, SIGILL, SIGABRT, SIGSEGV, SIGBUS] { signal(s) { _ in _exit(99) } }
+        for s in [SIGTRAP, SIGILL, SIGABRT, SIGSEGV, SIGBUS] { signal(s) { s in print("DIED with signal \(s)"); fflush(stdout); _exit(99) } }
         setvbuf(stdout, nil, _IOLBF, 0)
         let a = CommandLine.arguments, fm = FileManager.default
         let root = URL(fileURLWithPath: a[a.firstIndex(of: "--selftest")! + 1]).standardizedFileURL
@@ -51,7 +52,7 @@ enum SelfTest {
             UserDefaults.standard.set(true, forKey: "firstRunGuideDone")
         }
         forget()
-        // SIFT_PART=core, compare, trash, safety, move, rules, names, twins or finish runs one part alone. Parts share nothing, so with a home each they can run side by side.
+        // SIFT_PART=core, compare, trash, safety, move, rules, names, twins, finish or crash runs one part alone. Parts share nothing, so with a home each they can run side by side.
         let part = ProcessInfo.processInfo.environment["SIFT_PART"]
         let parts: [(String, () -> Void)] = [
             ("compare", { compareTests(root.appendingPathComponent("compare"), real, Array(names), home.appendingPathComponent("compare")) }),
@@ -61,7 +62,8 @@ enum SelfTest {
             ("rules", { rulesTests(root.appendingPathComponent("rules"), real, Array(names), home.appendingPathComponent("rules")) }),
             ("names", { namesTests(root.appendingPathComponent("names"), real, Array(names), home.appendingPathComponent("names")) }),
             ("twins", { twinsTests(root.appendingPathComponent("twins"), real, Array(names), home.appendingPathComponent("twins")) }),
-            ("finish", { finishTests(root.appendingPathComponent("finish"), real, Array(names), home.appendingPathComponent("finish")) })
+            ("finish", { finishTests(root.appendingPathComponent("finish"), real, Array(names), home.appendingPathComponent("finish")) }),
+            ("crash", { crashTests(root.appendingPathComponent("crash"), real, Array(names), home.appendingPathComponent("crash")) })
         ]
         if let part, part != "core" {
             Fonts.register()

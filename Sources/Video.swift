@@ -9,7 +9,7 @@ final class VideoModel: ObservableObject {
     @Published var muted = UserDefaults.standard.bool(forKey: "videoMuted") {
         didSet { player.isMuted = muted; UserDefaults.standard.set(muted, forKey: "videoMuted") }
     }
-    private var id: String?, fps = 30.0
+    private var id: String?
 
     init() {
         player.actionAtItemEnd = .none
@@ -27,9 +27,7 @@ final class VideoModel: ObservableObject {
     func show(_ it: Item) {
         if id == it.id { return }
         id = it.id; time = 0; length = 0
-        let a = AVURLAsset(url: it.url)
-        player.replaceCurrentItem(with: AVPlayerItem(asset: a))
-        fps = Double(a.tracks(withMediaType: .video).first?.nominalFrameRate ?? 30)
+        player.replaceCurrentItem(with: AVPlayerItem(asset: AVURLAsset(url: it.url)))     // nothing here may wait for the file
         player.play(); playing = true
     }
     func stop() { guard id != nil else { return }; id = nil; player.pause(); player.replaceCurrentItem(with: nil); playing = false }

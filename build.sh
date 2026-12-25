@@ -20,6 +20,10 @@ if [ "$1" = "test" ]; then
     if grep -nE '(removeItem|trashItem|moveItem|copyItem|linkItem|replaceItem|createFile|createDirectory|createSymbolicLink|setAttributes)[A-Za-z]*\(|FileHandle\(for(Writing|Updating)|\.write\((to|toFile)|OutputStream\(|[^A-Za-z_.](unlink|rename|renamex_np|truncate|copyfile|clonefile|rmdir|remove|mkdir|chmod|l?chflags|utimes|acl_set_[a-z_]+)\(|Darwin\.(open|rename|unlink|remove|rmdir|truncate|chmod)\(|O_CREAT' Sources/*.swift | grep -vE '^Sources/(Disk|Test[A-Za-z]*)\.swift:'; then
         echo 'These lines change files without going through Sources/Disk.swift.' >&2; exit 1
     fi
+    # Nothing leaves the Mac: no file may use the network.
+    if grep -nE 'URLSession|URLRequest|NWConnection|NWListener|import Network|CFSocket|CFStream|WKWebView|WebKit|[^A-Za-z_.](socket|connect|getaddrinfo)\(' Sources/*.swift; then
+        echo 'These lines use the network. Sift has no network code.' >&2; exit 1
+    fi
 fi
 rm -rf "$A" build/Sift.iconset; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources" build/Sift.iconset
 # Without -target the app would only open on the macOS version that built it.
@@ -32,7 +36,7 @@ cat > "$A/Contents/Info.plist" <<P
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>$NAME</string><key>CFBundleIdentifier</key><string>$BID</string>
 <key>CFBundleExecutable</key><string>Sift</string><key>CFBundleIconFile</key><string>Sift</string>
-<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.1.0</string><key>CFBundleVersion</key><string>4</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.1.0</string><key>CFBundleVersion</key><string>5</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSDesktopFolderUsageDescription</key><string>To show the photos in your folder and put your picks next to it.</string>

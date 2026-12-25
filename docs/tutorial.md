@@ -124,7 +124,7 @@ When you have picks, extra keys appear: `P` looks at your picks in All view, `L`
 
 ![The finish screen, with Move 7 dropped photos to Trash at the bottom](img/done-1520.webp)
 
-If you quit (`⌘Q`) or leave a folder while files are still copying or moving, Sift waits for the pending files to finish and saves the session before closing.
+If you quit (`⌘Q`) or leave a folder while files are still copying or moving, Sift waits for the pending files to finish and saves the session before closing. The red button only puts Sift away: click its Dock icon and everything is as you left it.
 
 ## 7. Where picks go, Copy vs Move, and camera cards
 

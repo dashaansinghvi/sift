@@ -90,7 +90,7 @@ enum Scanner {
             let seconds = asset.duration.seconds
             m.duration = seconds.isFinite ? seconds : nil
             if let t = asset.tracks(withMediaType: .video).first {
-                let s = t.naturalSize.applying(t.preferredTransform); m.w = Int(abs(s.width)); m.h = Int(abs(s.height))
+                let s = t.naturalSize.applying(t.preferredTransform); m.w = Fmt.whole(abs(s.width)); m.h = Fmt.whole(abs(s.height))
             }
             return m
         }

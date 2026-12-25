@@ -12,8 +12,11 @@ final class Loader {
     private var pending: [String: (op: Operation, done: [(CGImage?) -> Void])] = [:]   // main thread only
     var screenPixels: CGFloat = 3072
 
-    init() {
+    /// Whole pictures and thumbnails may each take a sixteenth of the memory of this Mac. Counting them is not enough: one picture can be 400 MB.
+    init(memory: UInt64 = ProcessInfo.processInfo.physicalMemory) {
+        let share = Int(clamping: memory / 16)
         thumbs.countLimit = 4000; screens.countLimit = 64; screens.totalCostLimit = 400 * 1024 * 1024; fulls.countLimit = 6
+        thumbs.totalCostLimit = share; fulls.totalCostLimit = share
         thumbQ.maxConcurrentOperationCount = 4; thumbQ.qualityOfService = .utility
         mainQ.maxConcurrentOperationCount = 4; mainQ.qualityOfService = .userInitiated
     }

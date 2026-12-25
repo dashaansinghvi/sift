@@ -53,7 +53,7 @@ xattr -dr com.apple.quarantine /Applications/Sift.app
 
 ## What it does not do.
 
-No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. It does not write to your photos or XMP files: stars stay in the app. Apple Silicon only. Version 1.1.0 is tested so far only on macOS 27, and not yet with a real camera card or real RAW files.
+No AI picking. We tested it: right in 17 of 41 moments, where chance was 15. No account. It does not write to your photos or XMP files: stars stay in the app. Apple Silicon only. Version 1.1.0 is tested so far only on macOS 27. RAW is tested with one file each from seven cameras (Canon, Nikon, Sony, Fujifilm, Leica, Panasonic, Olympus). A real camera card is not tested yet.
 
 ## Build and run
 
@@ -78,9 +78,9 @@ Ad-hoc builds get a fresh signature each time, so macOS asks for folder access a
 build/SiftTest.app/Contents/MacOS/Sift --selftest <empty folder> <folder of 24 JPGs with bursts> [mounted test card folder] [HFS+ test disk]
 ```
 
-The self-test checks culling, keys, undo/redo, compare, the Trash and file safety on copies. The full count, 1,295 checks, also needs three more test disks: set `SIFT_CASED` (case-sensitive APFS), `SIFT_FAT` and `SIFT_EXFAT` to where they are mounted. Tests use a Trash of their own, never yours.
+The self-test checks culling, keys, undo/redo, compare, the Trash and file safety on copies. The full count, 1,330 checks, also needs three more test disks: set `SIFT_CASED` (case-sensitive APFS), `SIFT_FAT` and `SIFT_EXFAT` to where they are mounted. Tests use a Trash of their own, never yours.
 
-`Sources/Disk.swift` is the only code that changes files, and the test build stops if another file tries. `Sources/Family.swift` decides which sidecar belongs to which photo. Choices stay in `~/Library/Application Support/Sift`.
+`Sources/Disk.swift` is the only code that changes files, and the test build stops if another file tries, or if any file contains network code. `Sources/Family.swift` decides which sidecar belongs to which photo. Choices stay in `~/Library/Application Support/Sift`.
 
 ## Help make it better
 

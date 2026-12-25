@@ -170,7 +170,7 @@ extension SelfTest {
         (s, f, p) = make("Half crash", .move) { put($0, raw, "raw") }; let k0 = all(f), count = s.items.count; mark(s, j[0], .pick); give(s, j[0], nil); s.saveNow(); close(s); try! fm.moveItem(at: p.appendingPathComponent(raw), to: f.appendingPathComponent(raw))
         s = Store(home: home); s.askRestored = { _ in false }; open(s, f); settle(s); ok(s.items.count == count && s.problems == 1 && why(s).contains(raw), "6: a crash between a JPG and its RAW is seen and counted (\(s.items.count) of \(count), \(why(s)))")
         s.resync(again: true); settle(s); ok(s.problems == 0 && has(p, raw) && has(p, j[0]), "6: Try again finishes it"); s.putBack(); settle(s); ok(all(f) == k0 && ls(p).isEmpty, "6: and all goes home"); close(s)
-        // the user threw a moved pick away himself: Try again lets go of it.
+        // the user threw a moved pick away themselves: Try again lets go of it.
         (s, f, p) = make("Gone", .move); mark(s, j[0], .pick); try! fm.removeItem(at: p.appendingPathComponent(j[0])); mark(s, j[0], .none); ok(s.problems == 1, "6: a moved photo that is nowhere is a problem (\(why(s)))"); s.resync(again: true); settle(s); ok(s.problems == 0, "6: and Try again does not get stuck on it"); close(s)
 
         // 7. The same photo in other capitals is not another photo. Two photos that differ only in capitals are, on a disk that tells them apart.

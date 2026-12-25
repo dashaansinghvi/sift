@@ -8,12 +8,16 @@ struct Family {
 
     /// The photos and videos each open folder is known to have had, from the scan and the session, by folder and name. One that has gone to the
     /// picks or the Trash still counts as an owner, so no order of doing things takes a shared sidecar along. Set while no file is on its way.
-    static private(set) var known: [String: [(folder: String, names: [String: [String]])]] = [:]
+    /// Behind a lock all the same: counting what goes to the Trash reads it, and the user may open another folder meanwhile.
+    static var known: [String: [(folder: String, names: [String: [String]])]] { lock.lock(); defer { lock.unlock() }; return all }
+    static private var all: [String: [(folder: String, names: [String: [String]])]] = [:]
+    static private let lock = NSLock()
     static func remember(_ paths: [String]) {
-        known = [:]
-        for (_, all) in Dictionary(grouping: paths.filter(isMedia), by: { ($0 as NSString).deletingLastPathComponent.exact }) {
-            let d = (all[0] as NSString).deletingLastPathComponent; known[d, default: []].append((d, Dictionary(grouping: all.map { ($0 as NSString).lastPathComponent }, by: key)))
+        var known: [String: [(folder: String, names: [String: [String]])]] = [:]
+        for (_, files) in Dictionary(grouping: paths.filter(isMedia), by: { ($0 as NSString).deletingLastPathComponent.exact }) {
+            let d = (files[0] as NSString).deletingLastPathComponent; known[d, default: []].append((d, Dictionary(grouping: files.map { ($0 as NSString).lastPathComponent }, by: key)))
         }
+        lock.lock(); all = known; lock.unlock()
     }
 
     init(_ names: [String]) { for n in names { add(n) } }

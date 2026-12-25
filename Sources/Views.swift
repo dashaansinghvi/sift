@@ -424,10 +424,10 @@ extension Item {
     /// Time, shutter, aperture, ISO and focal length, the ones the file has.
     var cameraData: [String] {
         let m = meta; var t = [Fmt.time.string(from: m.date)]
-        if let x = m.shutter, x > 0 { t.append(x >= 0.4 ? String(format: "%.1fs", x) : "1/\(Int((1 / x).rounded()))") }
+        if let x = Fmt.shutter(m.shutter) { t.append(x.hasPrefix("1/") ? x : x + "s") }
         if let x = m.f { t.append("f/" + String(format: "%g", (x * 10).rounded() / 10)) }
         if let x = m.iso { t.append("ISO \(x)") }
-        if let x = m.focal { t.append("\(Int(x)) mm") }
+        if let x = m.focal { t.append("\(Fmt.whole(x)) mm") }
         return t
     }
 }
@@ -804,13 +804,15 @@ struct Cell: View {
 struct Strip: View {
     @EnvironmentObject var s: Store
     var body: some View {
+        // Its own list, not the one in the store: the cells are made later, and by then that one can be shorter.
+        let list = s.visible
         ScrollViewReader { p in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 2) {
-                    ForEach(Array(s.visible.enumerated()), id: \.element.id) { n, i in
+                    ForEach(Array(list.enumerated()), id: \.element.id) { n, i in
                         let on = i.id == s.currentID
                         StripCell(item: i, on: on)
-                            .padding(.leading, n > 0 && s.visible[n - 1].moment != i.moment ? 10 : 0)
+                            .padding(.leading, n > 0 && list[n - 1].moment != i.moment ? 10 : 0)
                             .zIndex(on ? 1 : 0).id(i.id)
                     }
                 }.padding(.horizontal, 12)

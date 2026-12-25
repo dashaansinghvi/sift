@@ -350,11 +350,11 @@ final class Store: ObservableObject {
         }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    func open(_ url: URL, reconcileOnOpen: Bool = true, done: (() -> Void)? = nil) {
+    func open(_ url: URL, reconcileOnOpen: Bool = true, rescue: Bool = false, done: (() -> Void)? = nil) {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { say("That folder is not there any more", bad: true); return }
         let src = (isDir.boolValue ? url : url.deletingLastPathComponent()).standardizedFileURL
-        whenIdle { self.begin(src, reconcileOnOpen: reconcileOnOpen, done) }
+        whenIdle { self.rescued = rescue ? src : nil; self.begin(src, reconcileOnOpen: reconcileOnOpen, done) }
     }
     private func begin(_ src: URL, reconcileOnOpen: Bool, _ done: (() -> Void)?) {
         closeNow()
@@ -368,10 +368,17 @@ final class Store: ObservableObject {
             }
             copyOnly = cardVolume != nil || values.volumeIsReadOnly == true || !FileManager.default.isWritableFile(atPath: src.path)
         }
+        note(src, settled: false)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             if self.scanID == id { self.scanVisible = true }
         }
-        let old = (try? Data(contentsOf: sessionURL(src))).flatMap { try? JSONDecoder().decode(SessionFile.self, from: $0) }
+        var read = (try? Data(contentsOf: sessionURL(src))).flatMap { try? JSONDecoder().decode(SessionFile.self, from: $0) }
+        // Everything below counts on a photo to have a file, and on a delivery to have one too.
+        if let all = read?.records { read!.records = all.compactMapValues { r in
+            guard let main = r.files.first, !Family.isSidecar(main) else { return nil }
+            var r = r; if r.sent?.files.isEmpty == true { r.sent = nil }; return r
+        } }
+        let old = read
         let skip = [old?.dest, rejectsFolder.path].compactMap { $0 }.filter { $0 != src.path }
         DispatchQueue.global(qos: .userInitiated).async {
             let r = Scanner.scan(src, skip: skip) { n, t in
@@ -391,7 +398,7 @@ final class Store: ObservableObject {
 
     private func finishOpen(_ src: URL, _ r: ScanResult, _ old: SessionFile?, reconcileOnOpen: Bool) {
         if r.unreadable {
-            stage = .welcome; sourceProblem = .unreadable
+            stage = .welcome; sourceProblem = .unreadable; note(nil)
             return
         }
         var all = r.items, restored: [Item] = [], lost = 0
@@ -451,7 +458,7 @@ final class Store: ObservableObject {
         multiDay = Set(all.map(\.dayKey)).count > 1; momentTotal = Set(all.map(\.moment)).count
         findStrays(near, records)
         guard !items.isEmpty else {
-            stage = .welcome
+            stage = .welcome; note(nil)
             say(!r.unsupported.isEmpty ? "Only video types this Mac can't play were found there" : "No photos or videos in that folder", bad: true); return
         }
         for i in items where i.problem == nil && i.sent != nil {
@@ -483,6 +490,37 @@ final class Store: ObservableObject {
             if onCameraCard { renameShoot("Shoot \(Fmt.dayShort.string(from: Date()))") }
         }
         for it in visible { Loader.shared.load(it, .thumb, priority: .low) }
+        if rescued != src { note(src, settled: true) }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + Self.trust) { if self.rescued == src, self.openNow { self.rescued = nil; self.note(src, settled: true) } } }
+    }
+
+    // MARK: when Sift stops without being quit
+
+    /// The folder that is open. Written when it opens and emptied when it is closed or Sift quits, so what is still there at the next start was cut off.
+    private struct OpenNote: Codable { var path: String; var settled: Bool; var pid: Int32 }
+    private var noteURL: URL { home.appendingPathComponent("open.json") }
+    private var noted: String?, rescued: URL?
+    private var openNow: Bool { stage == .cull || stage == .setup }
+    /// A folder that was just brought back counts as safe after this many seconds. If it stops Sift again before that, it is not opened a third time.
+    static var trust = 20.0
+    /// `settled`: it did open. A folder that stopped Sift while it was opening is named the next time, never opened by itself.
+    private func note(_ u: URL?, settled: Bool = false) {
+        if u == nil, noted == nil { return }
+        noted = u?.path
+        let d = u.flatMap { try? JSONEncoder().encode(OpenNote(path: $0.path, settled: settled, pid: getpid())) } ?? Data()
+        try? Disk.keep(d, in: noteURL)
+    }
+    func quitting() { rescued = nil; note(nil) }
+    /// At the start: when Sift was stopped the last time, the folder comes back as it was saved, in one short line. No file is moved or copied by it, and nothing is sent anywhere.
+    func rescue(_ done: (() -> Void)? = nil) {
+        guard let o = (try? Data(contentsOf: noteURL)).flatMap({ try? JSONDecoder().decode(OpenNote.self, from: $0) }), stage == .welcome, noted == nil else { done?(); return }
+        // Another Sift has it open right now.
+        if o.pid != getpid(), let a = NSRunningApplication(processIdentifier: o.pid), a.bundleIdentifier == Bundle.main.bundleIdentifier { done?(); return }
+        noted = o.path; note(nil)
+        let u = URL(fileURLWithPath: o.path), name = u.lastPathComponent, stopped = "\(Brand.name) stopped unexpectedly"
+        guard o.settled else { say("\(stopped) while it opened \(name).", bad: true); done?(); return }
+        guard FileManager.default.fileExists(atPath: o.path) else { say("\(stopped). \(name) is not there now.", bad: true); done?(); return }
+        open(u, reconcileOnOpen: false, rescue: true) { if self.openNow, self.source == u.standardizedFileURL { self.say("\(stopped). This is \(name) as it was last saved.", bad: true) }; done?() }
     }
     static func gone(_ i: Item) -> String { "\(i.name) is no longer in the picks folder" }
     /// If the Mac stopped in the middle of a move, the file is in the picks folder but nobody wrote that down. Find it again.
@@ -559,6 +597,7 @@ final class Store: ObservableObject {
         guideStep = nil; showHelp = false; showSend = false; moreOptions = false; toast = nil; firstPickToast = nil; chipMark = nil; decidedIDs = []
         deliveryProblems = [:]; fileJobs = [:]; transferName = nil; redoStack = []
         if stage == .cull { saveNow() }
+        note(nil)
         video.stop(); Loader.shared.reset(); Pixels.reset(); stale = [:]; undoStack = []; finished = false; closing = false; pace = []; elapsed = 0; lastDecision = nil; lastAction = ""
         items = []; visible = []; byID = [:]; order = [:]; currentID = nil; copyOnly = false; zoom.reset(); view = ViewMode(rawValue: UserDefaults.standard.string(forKey: "view") ?? "") ?? .side
         filter = .all; typeFilter = .all; minStars = 0; albumFilter = nil; stage = .welcome; loadRecents(); resetWelcomeSelection()

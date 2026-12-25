@@ -233,7 +233,7 @@ enum Disk {
         guard let now = look(u.path) else { throw EngineError(text: "\(u.lastPathComponent) is not where it was") }
         guard link || plain(u.path) else { throw EngineError(text: "\(u.lastPathComponent) is a link, so it was left alone") }
         guard now == p else { throw EngineError(text: "\(u.lastPathComponent) has changed since \(Brand.name) opened this folder") }
-        if locked(u) { throw stuck(u)! }
+        if locked(u) { throw stuck(u) ?? EngineError(text: "\(u.lastPathComponent) is locked") }
         do { return Binned(from: u.path, to: try bin(u)?.path, size: p.size, mtime: p.mtime) } catch { throw noTrash(error) ? error : stuck(u) ?? error }
     }
 

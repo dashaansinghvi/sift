@@ -137,6 +137,7 @@ struct SessionFile: Codable {
     var section: SectionBy
     var records: [String: Record]
     var hadFirstPick: Bool? = nil
+    var format: Int? = 1        // goes up when the file changes in a way an older Sift would misread
 }
 
 enum FileTypes {
@@ -154,7 +155,11 @@ enum Fmt {
     static let dayShort: DateFormatter = { let d = DateFormatter(); d.dateFormat = "d MMM"; return d }()
     static let time: DateFormatter = { let d = DateFormatter(); d.dateFormat = "h:mm a"; return d }()
     static let exif: DateFormatter = { let d = DateFormatter(); d.locale = Locale(identifier: "en_US_POSIX"); d.dateFormat = "yyyy:MM:dd HH:mm:ss"; return d }()
-    static func clock(_ s: Double) -> String { let n = Int(max(0, s.isFinite ? s : 0)); return String(format: "%d:%02d", n / 60, n % 60) }
+    /// A number out of a file, whatever is in there. `Int()` ends the app when it is infinite, no number at all, or too big.
+    static func whole(_ d: Double) -> Int { d.isFinite ? Int(min(max(d, -1e15), 1e15)) : 0 }
+    /// "1/250" or "0.8". Nil when the file says 0 seconds, which some files do.
+    static func shutter(_ x: Double?) -> String? { x.flatMap { $0 > 0 ? $0 >= 0.4 ? String(format: "%.1f", $0) : "1/\(whole((1 / $0).rounded()))" : nil } }
+    static func clock(_ s: Double) -> String { let n = max(0, whole(s)); return String(format: "%d:%02d", n / 60, n % 60) }
     static func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
     static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) " + (n == 1 ? one : (many ?? one + "s")) }
 }
