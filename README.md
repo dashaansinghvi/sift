@@ -86,7 +86,7 @@ The self-test checks culling, keys, undo/redo, compare, the Trash and file safet
 
 Reports and ideas are welcome, and so is code: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-[Site](https://dashaansinghvi.github.io/sift/) · [Send feedback](https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml) · [Report a bug](https://github.com/dashaansinghvi/sift/issues/new/choose)
+[Site](https://dashaansinghvi.github.io/sift/) · [Send feedback](https://github.com/dashaansinghvi/sift/issues/new?template=feedback.yml) · [Report a bug](https://github.com/dashaansinghvi/sift/issues/new/choose) · [Help](https://dashaansinghvi.github.io/sift/help.html) · [Privacy](https://dashaansinghvi.github.io/sift/privacy.html) · [Press kit](https://dashaansinghvi.github.io/sift/press.html) · [Security](SECURITY.md)
 
 ## License
 
