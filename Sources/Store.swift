@@ -376,7 +376,10 @@ final class Store: ObservableObject {
         // Everything below counts on a photo to have a file, and on a delivery to have one too.
         if let all = read?.records { read!.records = all.compactMapValues { r in
             guard let main = r.files.first, !Family.isSidecar(main) else { return nil }
-            var r = r; if r.sent?.files.isEmpty == true { r.sent = nil }; return r
+            var r = r
+            r.stars = min(5, max(0, r.stars))
+            if r.sent?.files.isEmpty == true { r.sent = nil }
+            return r
         } }
         let old = read
         let skip = [old?.dest, rejectsFolder.path].compactMap { $0 }.filter { $0 != src.path }
