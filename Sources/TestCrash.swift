@@ -70,6 +70,14 @@ extension SelfTest {
                 ok(s.stage == .cull && s.items.count == 6 && s.items.filter { $0.mark != .none }.count >= 3, "session, \(what): the folder opens, with the other marks (\(s.items.filter { $0.mark != .none }.count) of 4)")
                 s.closeSession(); look()
             }
+            var rated = try! JSONDecoder().decode(SessionFile.self, from: good)
+            let ids = rated.records.keys.sorted()
+            for (id, stars) in zip(ids, [-5, 3, 99]) { rated.records[id]!.stars = stars }
+            try! JSONEncoder().encode(rated).write(to: u)
+            s = ready("session", f); settle(s)
+            let stars = Dictionary(uniqueKeysWithValues: s.items.map { ($0.id, $0.stars) })
+            ok(stars[ids[0]] == 0 && stars[ids[1]] == 3 && stars[ids[2]] == 5, "session: stars stay in range without changing a valid rating")
+            s.closeSession(); look()
             for (what, data) in [("cut off", good.prefix(good.count / 2)), ("empty", Data())] {
                 try! data.write(to: u); s = Store(home: h); s.askRestored = { _ in false }; open(s, f); ok(s.items.count == 6, "session, \(what): the folder opens"); s.closeSession(); look()
             }
