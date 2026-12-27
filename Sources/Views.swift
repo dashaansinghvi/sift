@@ -425,9 +425,9 @@ extension Item {
     var cameraData: [String] {
         let m = meta; var t = [Fmt.time.string(from: m.date)]
         if let x = Fmt.shutter(m.shutter) { t.append(x.hasPrefix("1/") ? x : x + "s") }
-        if let x = m.f { t.append("f/" + String(format: "%g", (x * 10).rounded() / 10)) }
+        if let x = Fmt.aperture(m.f) { t.append(x) }
         if let x = m.iso { t.append("ISO \(x)") }
-        if let x = m.focal { t.append("\(Fmt.whole(x)) mm") }
+        if let x = Fmt.focal(m.focal) { t.append(x) }
         return t
     }
 }
