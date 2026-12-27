@@ -21,7 +21,7 @@ if [ "$1" = "test" ]; then
         echo 'These lines change files without going through Sources/Disk.swift.' >&2; exit 1
     fi
     # Nothing leaves the Mac: no file may use the network.
-    if grep -nE 'URLSession|URLRequest|NWConnection|NWListener|import Network|CFSocket|CFStream|WKWebView|WebKit|[^A-Za-z_.](socket|connect|getaddrinfo)\(' Sources/*.swift; then
+    if grep -nE 'URLSession|URLRequest|NWConnection|NWListener|import Network|CFSocket|CFStream|WKWebView|WebKit|(^|[^A-Za-z_.]|Darwin\.)(socket|connect|getaddrinfo)\(' Sources/*.swift; then
         echo 'These lines use the network. Sift has no network code.' >&2; exit 1
     fi
 fi
