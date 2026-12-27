@@ -491,7 +491,10 @@ final class Store: ObservableObject {
         }
         for it in visible { Loader.shared.load(it, .thumb, priority: .low) }
         if rescued != src { note(src, settled: true) }
-        else { DispatchQueue.main.asyncAfter(deadline: .now() + Self.trust) { if self.rescued == src, self.openNow { self.rescued = nil; self.note(src, settled: true) } } }
+        else {
+            say(Self.rescueMessage(sourceName, saved: old != nil), bad: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.trust) { if self.rescued == src, self.openNow { self.rescued = nil; self.note(src, settled: true) } }
+        }
     }
 
     // MARK: when Sift stops without being quit
@@ -511,7 +514,11 @@ final class Store: ObservableObject {
         try? Disk.keep(d, in: noteURL)
     }
     func quitting() { rescued = nil; note(nil) }
-    /// At the start: when Sift was stopped the last time, the folder comes back as it was saved, in one short line. No file is moved or copied by it, and nothing is sent anywhere.
+    static func rescueMessage(_ name: String, saved: Bool) -> String {
+        let suffix = saved ? " as it was last saved" : ""
+        return "\(Brand.name) stopped unexpectedly. This is \(name)\(suffix)."
+    }
+    /// At the start: when Sift was stopped the last time, reopen the folder without moving or copying files.
     func rescue(_ done: (() -> Void)? = nil) {
         guard let o = (try? Data(contentsOf: noteURL)).flatMap({ try? JSONDecoder().decode(OpenNote.self, from: $0) }), stage == .welcome, noted == nil else { done?(); return }
         // Another Sift has it open right now.
@@ -520,7 +527,7 @@ final class Store: ObservableObject {
         let u = URL(fileURLWithPath: o.path), name = u.lastPathComponent, stopped = "\(Brand.name) stopped unexpectedly"
         guard o.settled else { say("\(stopped) while it opened \(name).", bad: true); done?(); return }
         guard FileManager.default.fileExists(atPath: o.path) else { say("\(stopped). \(name) is not there now.", bad: true); done?(); return }
-        open(u, reconcileOnOpen: false, rescue: true) { if self.openNow, self.source == u.standardizedFileURL { self.say("\(stopped). This is \(name) as it was last saved.", bad: true) }; done?() }
+        open(u, reconcileOnOpen: false, rescue: true, done: done)
     }
     static func gone(_ i: Item) -> String { "\(i.name) is no longer in the picks folder" }
     /// If the Mac stopped in the middle of a move, the file is in the picks folder but nobody wrote that down. Find it again.

@@ -79,6 +79,12 @@ extension SelfTest {
             let f = shoot(d.appendingPathComponent("Shoot"), [2, 2, 2]), h = home.appendingPathComponent("rescue"), trust = Store.trust; Store.trust = 0.3; defer { Store.trust = trust }
             func start(_ wait: Double = 0) -> Store { let s = Store(home: h); s.askRestored = { _ in ok(false, "rescue: no question at the start"); return false }; var done = false; s.rescue { done = true }; while !done { spin(0.02) }; if wait > 0 { spin(wait) }; return s }
             var s = start(); ok(s.stage == .welcome && s.toast == nil, "rescue: the first start says nothing")
+            ok(Store.rescueMessage("Camera Card", saved: false) == "Sift stopped unexpectedly. This is Camera Card.", "rescue: the card name is shown at setup")
+            UserDefaults.standard.set(false, forKey: "startedOnce")
+            open(s, f); let fresh = ls(d)
+            let setup = start()
+            ok(setup.stage == .setup && setup.toast?.text == "Sift stopped unexpectedly. This is Shoot." && ls(d) == fresh, "rescue: setup has no saved session (\(setup.toast?.text ?? "nothing"))")
+            setup.quitting()
             s = ready("rescue", f); s.setView(.one); press(s, 126); press(s, 126); settle(s); s.saveNow(); let at = s.currentID, was = ls(d)
             // From here on `s` is left as it is, as if the app had been stopped.
             var n = start(0.6)
