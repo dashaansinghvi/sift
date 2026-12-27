@@ -46,6 +46,29 @@ extension SelfTest {
                 ok(l.contains { $0.id == "Size" } && m.cameraData.count >= 1 && (v.0 != 0 && v.1 != 0) == (shutter != nil), "info: a shutter time of \(v.0)/\(v.1) can be looked at (\(shutter ?? "not shown"))")
             }
         }
+        // Manual lenses can report zero for either or both lens values.
+        test("lens") { d in
+            let u = d.appendingPathComponent("LENS.JPG")
+            try! Stress.jpeg().write(to: u)
+            for (f, focal, aperture, length) in [
+                (0.0 as Double?, 0.0 as Double?, nil as String?, nil as String?),
+                (0.0, 50.0, nil, "50 mm"),
+                (2.8, 0.0, "f/2.8", nil),
+                (2.8, 50.0, "f/2.8", "50 mm"),
+                (nil, nil, nil, nil)
+            ] {
+                var m = Meta(date: Date()); m.f = f; m.focal = focal
+                let item = Item(id: "lens", files: [u], kind: .photo, meta: m, stamp: "")
+                let (lines, _) = InfoModel.read(u, .photo, [u], m)
+                let camera = item.cameraData
+                ok(camera.filter { $0.hasPrefix("f/") } == [aperture].compactMap { $0 }
+                   && camera.filter { $0.hasSuffix(" mm") } == [length].compactMap { $0 },
+                   "lens: camera line for \(String(describing: f)) and \(String(describing: focal))")
+                ok(lines.first { $0.id == "Aperture" }?.value == aperture
+                   && lines.first { $0.id == "Focal length" }?.value == length,
+                   "lens: info rows for \(String(describing: f)) and \(String(describing: focal))")
+            }
+        }
         // Exposure, focus and histogram read the pixels of a drawing: it has to live until the last one is read.
         test("pixels") { d in
             let img = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(Stress.jpeg(1800, 1200) as CFData, nil)!, 0, nil)!

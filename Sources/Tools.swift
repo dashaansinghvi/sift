@@ -197,9 +197,14 @@ final class InfoModel: ObservableObject {
             add("Camera", m.camera)
             add("Lens", (e[kCGImagePropertyExifLensModel] as? String) ?? (x[kCGImagePropertyExifAuxLensModel] as? String))
             add("Shutter", Fmt.shutter(m.shutter).map { $0 + " s" })
-            add("Aperture", m.f.map { "f/" + String(format: "%g", ($0 * 10).rounded() / 10) })
+            add("Aperture", Fmt.aperture(m.f))
             add("ISO", m.iso.map(String.init))
-            add("Focal length", m.focal.map { f in "\(Fmt.whole(f)) mm" + (num(kCGImagePropertyExifFocalLenIn35mmFilm).map { Fmt.whole($0) != Fmt.whole(f) ? " (\(Fmt.whole($0)) mm full frame)" : "" } ?? "") })
+            if let f = m.focal, let length = Fmt.focal(f) {
+                let full = num(kCGImagePropertyExifFocalLenIn35mmFilm).flatMap { x in
+                    Fmt.whole(x) != Fmt.whole(f) ? Fmt.focal(x).map { " (\($0) full frame)" } : nil
+                } ?? ""
+                add("Focal length", length + full)
+            }
             add("Exposure", num(kCGImagePropertyExifExposureBiasValue).map { abs($0) < 0.05 ? "0 EV" : String(format: "%+.1f EV", $0) })
             add("Mode", num(kCGImagePropertyExifExposureProgram).flatMap { [1: "Manual", 2: "Auto program", 3: "Aperture priority", 4: "Shutter priority"][Fmt.whole($0)] })
             add("Metering", num(kCGImagePropertyExifMeteringMode).flatMap { [1: "Average", 2: "Centre weighted", 3: "Spot", 4: "Multi spot", 5: "Whole scene", 6: "Partial"][Fmt.whole($0)] })
